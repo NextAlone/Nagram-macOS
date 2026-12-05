@@ -243,6 +243,7 @@ jobs:
         run: |
           set -euo pipefail
           APP="$ARCHIVE/Products/Applications/Telegram.app"
+          codesign -f -s - --entitlements Telegram-Mac/WidgetEngineService/WidgetEngineService.entitlements "$APP/Contents/XPCServices/WidgetEngineService.xpc"
           codesign -f -s - --entitlements TelegramShare/TelegramShare.entitlements "$APP/Contents/PlugIns/TelegramShare.appex"
           codesign -f -s - --entitlements Telegram-Mac/Telegram-Sandbox.entitlements "$APP"
           codesign --verify --deep --strict "$APP"
@@ -289,14 +290,21 @@ jobs:
           name: Nagram-${{ env.BUILD_NUMBER }}-appstore
           path: build/export/*.pkg
 
+      - name: Collect logs
+        if: failure()
+        run: |
+          mkdir -p build/logs
+          [ -f build/archive.log ] && cp build/archive.log build/logs/ || true
+          if [ -n "${TMPDIR:-}" ] && [ -d "$TMPDIR" ]; then
+            find "$TMPDIR" -maxdepth 2 -name '*.xcdistributionlogs' -exec cp -R {} build/logs/ \; 2>/dev/null || true
+          fi
+
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: logs
-          path: |
-            build/archive.log
-            /var/folders/**/*.xcdistributionlogs
+          path: build/logs
           if-no-files-found: ignore
 
   channel:
@@ -368,13 +376,13 @@ jobs:
             else
               echo "*$RELEASES"
             fi
-            echo "问题反馈=https://t.me/OrIssuesBot"
+            echo "danger:问题反馈=https://t.me/OrIssuesBot"
             echo "BUTTONS"
           } >> "$GITHUB_OUTPUT"
 
       - name: Post to the channels
         if: steps.configuration.outputs.chat != ''
-        uses: NextAlone/NagramActionRelated/channel-publish@5de594cfb14d39bd21f4bb513ac6fe355aec1b46
+        uses: NextAlone/NagramActionRelated/channel-publish@f6be16850f0f7eddbc0fa3db6561bd3abde0a8ea
         with:
           bot-token: ${{ secrets.NAGRAM_CHANNEL_BOT_TOKEN }}
           api-id: ${{ secrets.NAGRAM_API_ID }}
@@ -438,7 +446,7 @@ jobs:
 
       - name: Post to the channel
         if: steps.configuration.outputs.ready == 'true'
-        uses: NextAlone/NagramActionRelated/channel-publish@5de594cfb14d39bd21f4bb513ac6fe355aec1b46
+        uses: NextAlone/NagramActionRelated/channel-publish@f6be16850f0f7eddbc0fa3db6561bd3abde0a8ea
         with:
           bot-token: ${{ secrets.NAGRAM_CHANNEL_BOT_TOKEN }}
           api-id: ${{ secrets.NAGRAM_API_ID }}
@@ -454,4 +462,4 @@ jobs:
           files: |
             *.dmg | 磁盘映像 · ad-hoc 签名 · macOS ${{ needs.build.outputs.min_os }} 及以上
             *.zip | zip 压缩包
-          buttons: Commit=${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+          buttons: success:Commit=${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }} | danger:问题反馈=https://t.me/OrIssuesBot

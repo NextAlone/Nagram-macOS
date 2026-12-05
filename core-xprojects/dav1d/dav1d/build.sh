@@ -15,13 +15,32 @@ MESON_OPTIONS="--buildtype=release --default-library=static -Denable_tools=false
 
 # Ensure build directory exists
 mkdir -p "$BUILD_DIR"
+SOURCE_DIR="$(cd "$SOURCE_DIR" && pwd)"
+BUILD_DIR="$(cd "$BUILD_DIR" && pwd)"
+DAV1D_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+
+SDK_PATH="${SDKROOT:-}"
+if [ -z "$SDK_PATH" ] || [ ! -d "$SDK_PATH" ]; then
+    SDK_PATH="$(xcrun --sdk macosx --show-sdk-path)"
+fi
+MIN_VERSION="${MACOSX_DEPLOYMENT_TARGET:-10.13}"
+
+make_cross_file() {
+    sed \
+        -e "s|/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk|$SDK_PATH|g" \
+        -e "s|-mmacosx-version-min=10.13|-mmacosx-version-min=$MIN_VERSION|g" \
+        "$DAV1D_DIR/$1" > "$BUILD_DIR/$1"
+}
+
+make_cross_file "dav1d-arm64.meson"
+make_cross_file "dav1d-x86_64.meson"
 
 # Build for ARM64
 echo "Building for arm64..."
 mkdir -p "$BUILD_DIR/arm64"
 pushd "$BUILD_DIR/arm64"
 
-meson setup "$SOURCE_DIR" --cross-file="$PWD/../../dav1d-arm64.meson" $MESON_OPTIONS
+meson setup "$SOURCE_DIR" --cross-file="$BUILD_DIR/dav1d-arm64.meson" $MESON_OPTIONS
 ninja
 popd
 
@@ -30,7 +49,7 @@ echo "Building for x86_64..."
 mkdir -p "$BUILD_DIR/x86_64"
 pushd "$BUILD_DIR/x86_64"
 
-meson setup "$SOURCE_DIR" --cross-file="$PWD/../../dav1d-x86_64.meson" $MESON_OPTIONS
+meson setup "$SOURCE_DIR" --cross-file="$BUILD_DIR/dav1d-x86_64.meson" $MESON_OPTIONS
 ninja
 popd
 

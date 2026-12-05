@@ -1,83 +1,51 @@
 <div align="center">
-  <img src="Telegram-Mac/Assets.xcassets/AppIcon.appiconset/Logo_1024.png"
-      width="125" 
-      height="125">
-  
-  <h2 align="center">Telegram for macOS</h2>
+  <img src="Telegram-Mac/Assets.xcassets/AppIcon.appiconset/Logo_1024.png" width="128" height="128" alt="Nagram app icon">
+  <h2 align="center">Nagram for macOS</h2>
 </div>
 
-![Telegram macOS screenshot](images/tg.png)
+Nagram for macOS is an independent native Telegram client for macOS, based on
+[Telegram for macOS](https://github.com/TelegramMessenger/telegram-macos),
+porting [Nagram Desktop](https://github.com/NextAlone/Nagram-qt) features to the
+native macOS interface.
 
-[**Telegram**](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple, and free! This repo contains the official source code for [Telegram for macOS](https://macos.telegram.org/).
+- [Mac App Store](https://apps.apple.com/app/id6781000861) (universal purchase with Nagram for iOS)
+- [GitHub Releases](https://github.com/NextAlone/Nagram-macOS/releases)
+- [Feature porting status](docs/nagram/macos-port.md) · [Hooks map](docs/nagram/macos-hooks.md)
+- [Brand assets and application identity](BRANDING.md)
+- [Issue tracker](https://github.com/NextAlone/Nagram-macOS/issues)
 
-## Get it
+## Highlights
 
-[![Download on the Mac App Store](images/mas_badge.png)](https://itunes.apple.com/us/app/telegram/id747648890?mt=12)
-
-### Using `mas-cli`
-
-```
-mas install 747648890
-```
-
-### Manual download
-
-If you would like, you can [download the non-MAS version](https://telegram.org/dl/macos).
-
-You can also [download the beta version](https://telegram.org/dl/macos/beta) if you want to try the latest features and you are prepared for bugs and crashes. If you are running the beta, join the [beta testing chat on Telegram](https://t.me/macswift) to report bugs.
-
-## Contributors
-
-### Contributors on GitHub
-See [this repository’s contributors graph](https://github.com/macosswift/telegram/graphs/contributors).
-
-### Bugs and Suggestions
-You can report bug or suggestions feature for Telegram for macOS on [Telegram’s Bugs & Suggestions platform](https://bugs.telegram.org). Read [the platform tip](https://bugs.telegram.org/c/746) before creating first card.
-
-### Translations
-You can help translate Telegram for macOS on [Telegram’s translations platform](https://translations.telegram.org). Pick your language, then look for the macOS translation set.
-
-<!--### Third-party libraries-->
-<!--See [LIBRARIES](LIBRARIES.md).-->
-
-## Permissions
-Telegram strives to protect your privacy.  This app asks for as few permissions as possible:
-
-* **Microphone**: You can send voice messages and make audio calls with Telegram.
-* **Camera**: You can set your profile picture using your Mac’s iSight camera.
-* **Location**: You can send your location to friends.
-* **Outgoing network connections**: Telegram needs to connect to the internet to send your messages to your friends.
-* **Incoming network connections**: Telegram needs to accept incoming connections for peer-to-peer voice calls.
-* **User-selected files**: You can save files or images to your Mac.
-* **Downloads folder**: Telegram can automatically download files or images you receive.
-
-## Shortcuts
-With [Shortcuts](https://github.com/macosswift/telegram/wiki) you can learn how easy is navigate using your devices.
-
-## License
-Telegram for macOS is licensed under the GNU Public License, version 2.0. See [LICENSE](LICENSE) for more information.
-
-## Forking
-You can fork this application and make something awesome! Make sure that your fork follows these five requirements:
-
-1. **Do** [get your own API ID](https://core.telegram.org/api/obtaining_api_id).
-2. **Don’t** call your fork **Telegram** — or at least make sure your users understand that yours is unofficial.
-3. **Don’t** use our standard logo (white paper plane in a blue circle) for your fork.
-3. **Do** read and follow our [security guidelines](https://core.telegram.org/mtproto/security_guidelines) to make sure you take good care of your users’ data and protect their privacy.
-4. **Do** publish your code. The [GPL license](LICENSE) requires it!
+- **Interface & Chat List**: bubble/avatar/search corner radius (including square corners), widened text bubbles, custom theme/wallpaper overrides, Saved Messages and Archive entries in the folder list, hide stories/ads/Premium prompts, quiet hours, and notification delay.
+- **Messages & Reading**: timestamps with seconds, message IDs, exact view/reply/forward counts, hide reactions and effects, show spoilers directly, CJK-Latin spacing, and Simplified/Traditional Chinese conversion.
+- **Composer & Message Menu**: customizable compose buttons, quick replies, disable auto-Markdown, repeat / repeat without quote / forward without quote (including multi-select), message details, local hide, copy as Markdown, and per-item menu visibility.
+- **Media, Privacy & Rules**: sticker/GIF size and auto-play controls, sticker pack catalog export/import, hide phone number, presentation mode, show ID/DC on profiles, local peer nicknames, force-copy protected content, regex message filtering, and keyword alerts.
+- **Translation & Sync**: custom translation and summary providers (OpenAI-compatible, Anthropic, DeepL, DeepLX, Google, Microsoft, Yandex) including Instant View translation, plus configuration export/import and Saved Messages cloud backup compatible with Nagram Desktop.
 
 ## How to Build
 
-Quick start (full details, requirements and troubleshooting are in [INSTALL.md](INSTALL.md)):
+Full build prerequisites and troubleshooting are documented in [INSTALL.md](INSTALL.md).
 
-1. Install Xcode 16 or newer, Homebrew and a Rust toolchain (rustup). On Xcode 27, apply the local changes in
-   [XCODE27.md](XCODE27.md) first: it supports macOS 12.0 and newer only, and the project targets 10.13.
+1. Install Xcode 16 or newer, Homebrew, and a Rust toolchain (`rustup`). On Xcode 27, apply the local build adjustments first (see [XCODE27.md](XCODE27.md)):
+   ```sh
+   bash scripts/xcode27.sh apply
+   ```
 2. Clone with submodules:
+   ```sh
+   git clone --recurse-submodules https://github.com/NextAlone/Nagram-macOS.git
    ```
-   git clone --recurse-submodules https://github.com/macosswift/telegram.git
+3. Provide your own Telegram API credentials in `Telegram-Mac/Nagram.local.xcconfig` (gitignored):
+   ```text
+   NAGRAM_API_ID = <your api_id>
+   NAGRAM_API_HASH = <your api_hash>
    ```
-3. Prepare the machine and build the native libraries once:
-   ```
+4. Prepare build dependencies and build the native frameworks once:
+   ```sh
    sh scripts/setup_build_env.sh --build
    ```
-4. Open `Telegram-Mac.xcworkspace` in Xcode and build the `Telegram` scheme.
+5. Open `Telegram-Mac.xcworkspace` in Xcode and build the `Telegram` scheme.
+
+## License & Branding
+
+- Source code retains the upstream [GNU General Public License v2.0](LICENSE) and upstream copyright notices.
+- The Nagram name and project identity are controlled by NextAlone. Nagram icon artwork is Copyright © MaitungTM. All rights reserved. See [BRANDING.md](BRANDING.md) before redistributing forks or third-party builds.

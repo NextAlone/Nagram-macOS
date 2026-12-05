@@ -33,6 +33,9 @@ done
 
 codesign --force --deep --timestamp=none -s - "$APP"
 codesign --force --timestamp=none -s - \
+    --entitlements "$ROOT/Telegram-Mac/WidgetEngineService/WidgetEngineService.entitlements" \
+    "$APP/Contents/XPCServices/WidgetEngineService.xpc"
+codesign --force --timestamp=none -s - \
     --entitlements "$ROOT/TelegramShare/TelegramShare.entitlements" \
     "$APP/Contents/PlugIns/TelegramShare.appex"
 codesign --force --timestamp=none -s - --entitlements "$ENTITLEMENTS" "$APP"
