@@ -150,7 +150,7 @@ final class NagramExchangeTests: XCTestCase {
 
     func testNotImplementedFlagMatchesTheCode() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let expression = try NSRegularExpression(pattern: "\\.([A-Za-z0-9]+)\\b")
+        let expression = try NSRegularExpression(pattern: "NagramOptions\\.([A-Za-z0-9]+)\\b")
         var references = Set<String>()
         for directory in ["packages", "Telegram-Mac"] {
             let files = FileManager.default.enumerator(at: root.appendingPathComponent(directory), includingPropertiesForKeys: nil)

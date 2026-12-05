@@ -10,10 +10,10 @@ func nagramShortcutFilter(_ shortcut: NagramFolderShortcut) -> ChatListFilter {
     let emoticon: String
     switch shortcut {
     case .saved:
-        title = strings().peerSavedMessages
+        title = L.peer.savedMessages
         emoticon = "⭐"
     case .archive:
-        title = strings().chatListArchivedChats
+        title = L.chatList.archivedChats
         emoticon = "🗂"
     }
     let data = ChatListFilterData(isShared: false, hasSharedLinks: false, categories: [], excludeMuted: false, excludeRead: false, excludeArchived: false, includePeers: ChatListFilterIncludePeers(), excludePeers: [], color: nil)
@@ -24,11 +24,11 @@ func nagramShortcutMenuItems(_ shortcut: NagramFolderShortcut, context: any Acco
     var items: [ContextMenuItem] = []
     switch shortcut {
     case .saved:
-        items.append(ContextMenuItem(strings().accountOpenInWindow, handler: {
+        items.append(ContextMenuItem(L.account.openInWindow, handler: {
             environment.nagramOpenFolderShortcut(shortcut.rawValue, newWindow: true)
         }))
     case .archive:
-        items.append(ContextMenuItem(strings().chatListFilterReadAll, handler: {
+        items.append(ContextMenuItem(L.chatList.filterReadAll, handler: {
             _ = context.engine.messages.markAllChatsAsReadInteractively(items: [(groupId: .archive, filterPredicate: nil)]).start()
         }, itemImage: environment.menuImage(.menu_folder_read)))
     }

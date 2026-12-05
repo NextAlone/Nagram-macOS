@@ -196,6 +196,7 @@ jobs:
             -workspace Telegram-Mac.xcworkspace \
             -scheme Release \
             -configuration Release \
+            -skipPackagePluginValidation \
             -derivedDataPath build/DerivedData \
             -archivePath "$ARCHIVE" \
             COMPILER_INDEX_STORE_ENABLE=NO \
@@ -243,8 +244,25 @@ jobs:
         run: |
           set -euo pipefail
           APP="$ARCHIVE/Products/Applications/Telegram.app"
-          codesign -f -s - --entitlements Telegram-Mac/WidgetEngineService/WidgetEngineService.entitlements "$APP/Contents/XPCServices/WidgetEngineService.xpc"
+          sign_xpc_dir() {
+            local dir="$1"
+            [ -d "$dir" ] || return 0
+            for xpc in "$dir"/*.xpc; do
+              [ -d "$xpc" ] || continue
+              local name ent
+              name="$(basename "$xpc" .xpc)"
+              if [ "$name" = "CallsRemoteVideo" ]; then
+                ent="Telegram-Mac/CallsMediaHelper/CallsMediaHelper.entitlements"
+              else
+                ent="Telegram-Mac/$name/$name.entitlements"
+              fi
+              test -f "$ent"
+              codesign -f -s - --entitlements "$ent" "$xpc"
+            done
+          }
+          sign_xpc_dir "$APP/Contents/PlugIns/TelegramShare.appex/Contents/XPCServices"
           codesign -f -s - --entitlements TelegramShare/TelegramShare.entitlements "$APP/Contents/PlugIns/TelegramShare.appex"
+          sign_xpc_dir "$APP/Contents/XPCServices"
           codesign -f -s - --entitlements Telegram-Mac/Telegram-Sandbox.entitlements "$APP"
           codesign --verify --deep --strict "$APP"
           plutil -p "$APP/Contents/Info.plist" | grep -E '"CFBundle(ShortVersionString|Version)"'

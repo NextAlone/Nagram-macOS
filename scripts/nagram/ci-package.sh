@@ -31,13 +31,29 @@ for key in com.apple.developer.associated-domains com.apple.developer.maps keych
     fi
 done
 
+sign_xpc_dir() {
+    local dir="$1"
+    [ -d "$dir" ] || return 0
+    for xpc in "$dir"/*.xpc; do
+        [ -d "$xpc" ] || continue
+        local name ent
+        name="$(basename "$xpc" .xpc)"
+        if [ "$name" = "CallsRemoteVideo" ]; then
+            ent="$ROOT/Telegram-Mac/CallsMediaHelper/CallsMediaHelper.entitlements"
+        else
+            ent="$ROOT/Telegram-Mac/$name/$name.entitlements"
+        fi
+        test -f "$ent"
+        codesign --force --timestamp=none -s - --entitlements "$ent" "$xpc"
+    done
+}
+
 codesign --force --deep --timestamp=none -s - "$APP"
-codesign --force --timestamp=none -s - \
-    --entitlements "$ROOT/Telegram-Mac/WidgetEngineService/WidgetEngineService.entitlements" \
-    "$APP/Contents/XPCServices/WidgetEngineService.xpc"
+sign_xpc_dir "$APP/Contents/PlugIns/TelegramShare.appex/Contents/XPCServices"
 codesign --force --timestamp=none -s - \
     --entitlements "$ROOT/TelegramShare/TelegramShare.entitlements" \
     "$APP/Contents/PlugIns/TelegramShare.appex"
+sign_xpc_dir "$APP/Contents/XPCServices"
 codesign --force --timestamp=none -s - --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --deep --strict "$APP"
 

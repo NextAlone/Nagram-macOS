@@ -1,0 +1,23 @@
+meta presentation = "modal"
+meta closeButton = true
+meta headerContentInset = 56
+meta returnKey = "primary"
+
+import nagram
+import ui
+
+state sections = []
+
+on primary() {
+    nagram.submit("")
+    ui.done()
+}
+
+Screen {
+    for text, i in slice(sections, 0, 100) key i {
+        SectionGap().frame(height: 10)
+        Card {
+            Text(text).font(.row).color(.text).padding(h: 14, v: 12).fillWidth()
+        }
+    }
+}

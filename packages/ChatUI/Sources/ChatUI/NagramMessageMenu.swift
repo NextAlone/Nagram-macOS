@@ -17,33 +17,33 @@ func nagramMenuAction(of item: ContextMenuItem) -> NagramMenuAction? {
         return .seenBy
     }
     switch item.title {
-    case strings().messageContextReply1, strings().chatMenuReplyToOption:
+    case L.message.contextReply1, L.chatMenu.replyToOption:
         return .reply
-    case strings().messageContextEdit:
+    case L.message.contextEdit:
         return .edit
-    case strings().chatContextCopyText, strings().chatCopySelectedText:
+    case L.chat.contextCopyText, L.chat.copySelectedText:
         return .copy
-    case strings().messageContextCopyMessageLink1:
+    case L.messageContext.copyMessageLink1:
         return .copyLink
-    case strings().messageContextForward:
+    case L.message.contextForward:
         return .forward
-    case strings().chatContextTranslate:
+    case L.chat.contextTranslate:
         return .translate
-    case strings().messageContextPin, strings().messageContextUnpin:
+    case L.message.contextPin, L.message.contextUnpin:
         return .pin
-    case strings().messageContextSelect:
+    case L.message.contextSelect:
         return .select
-    case strings().chatContextViewStatistics:
+    case L.chat.contextViewStatistics:
         return .statistics
-    case strings().messageContextReport:
+    case L.message.contextReport:
         return .report
-    case strings().chatContextBlockUser, strings().chatContextBlockGroup:
+    case L.chat.contextBlockUser, L.chat.contextBlockGroup:
         return .blockSender
-    case strings().chatContextCopyMedia, strings().chatContextSaveMedia:
+    case L.chat.contextCopyMedia, L.chat.contextSaveMedia:
         return .image
-    case strings().messageContextDelete:
+    case L.message.contextDelete:
         return .delete
-    case strings().contextViewStickerSet:
+    case L.context.viewStickerSet:
         return .stickerPack
     default:
         return nil

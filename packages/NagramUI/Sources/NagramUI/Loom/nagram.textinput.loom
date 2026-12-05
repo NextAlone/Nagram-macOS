@@ -1,0 +1,35 @@
+meta presentation = "modal"
+meta closeButton = true
+meta headerContentInset = 56
+meta returnKey = "primary"
+
+import nagram
+import ui
+
+state text = ""
+state placeholder = ""
+state secure = false
+state limit = 1024
+state error = "" from nagram.modalError()
+
+on submit(id) { emit("primary") }
+
+on primary() {
+    nagram.submit(text)
+}
+
+on change(slot) {
+    if slot == "error" && error != "" {
+        ui.shake("value")
+    }
+}
+
+Screen {
+    SectionGap().frame(height: 10)
+    Card {
+        InputRow(text: $text, id: "value", placeholder: placeholder, limit: limit, secure: secure)
+    }
+    if error != "" {
+        Text(error).font(.caption).color("red").padding(leading: 34, top: 6, trailing: 20)
+    }
+}

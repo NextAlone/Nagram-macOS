@@ -53,7 +53,7 @@ public final class TelegramStoryRepostPeerObject : Peer {
     }
     
     public var displayTitle: String? {
-        return strings().peerReportStory
+        return L.peer.reportStory
     }
     
     
@@ -100,40 +100,40 @@ public final class TelegramFilterCategory : Peer {
     
     public var displayTitle: String? {
         if category == .contacts {
-            return strings().chatListFilterContacts
+            return L.chatList.filterContacts
         }
         if category == .nonContacts {
-            return strings().chatListFilterNonContacts
+            return L.chatList.filterNonContacts
         }
         if category == .groups {
-            return strings().chatListFilterGroups
+            return L.chatList.filterGroups
         }
         if category == .channels {
-            return strings().chatListFilterChannels
+            return L.chatList.filterChannels
         }
         if category == .bots {
-            return strings().chatListFilterBots
+            return L.chatList.filterBots
         }
         if category == .excludeRead {
-            return strings().chatListFilterReadChats
+            return L.chatList.filterReadChats
         }
         if category == .excludeMuted {
-            return strings().chatListFilterMutedChats
+            return L.chatList.filterMutedChats
         }
         if category == .excludeArchived {
-            return strings().chatListFilterArchive
+            return L.chatList.filterArchive
         }
         if category == .existingChats {
-            return strings().chatListFilterExistingChats
+            return L.chatList.filterExistingChats
         }
         if category == .newChats {
-            return strings().chatListFilterNewChats
+            return L.chatList.filterNewChats
         }
         if category == .premiumUsers {
-            return strings().chatListFilterPremiumUsers
+            return L.chatList.filterPremiumUsers
         }
         if category == .miniApps {
-            return strings().chatListFilterMiniApps
+            return L.chatList.filterMiniApps
         }
         return nil
     }
@@ -199,10 +199,10 @@ extension Peer {
         switch self {
         case let user as TelegramUser:
             if user.id.isAnonymousSavedMessages {
-                return strings().chatListAuthorHidden
+                return L.chatList.authorHidden
             }
             if user.firstName == nil && user.lastName == nil {
-                return strings().peerDeletedUser
+                return L.peer.deletedUser
             } else {
                 // MARK: NAGRAM
                 var name: String = NagramAliases.orderedName(first: user.firstName, last: user.lastName)
@@ -275,7 +275,7 @@ extension Peer {
         switch self {
         case let user as TelegramUser:
             if user.id.isAnonymousSavedMessages {
-                return strings().chatListAuthorHidden
+                return L.chatList.authorHidden
             }
             if let firstName = user.firstName {
                 if !firstName.isEmpty {
@@ -293,7 +293,7 @@ extension Peer {
                 }
             }
             if user.firstName == nil, user.lastName == nil {
-                return strings().peerDeletedUser
+                return L.peer.deletedUser
             }
             return " "
         default:

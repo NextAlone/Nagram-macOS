@@ -36,6 +36,7 @@ public enum ParsedInAppLink {
     case followResolvedName(link: String, username:String, postId:Int32?, forceProfile: Bool, action:ParsedChatLinkAction?)
     case comments(link: String, username:String, threadId: Int32, commentId: Int32?)
     case topic(link: String, username:String, threadId: Int32, commentId: Int32?)
+    case botInvite(link: String, username: String)
     case inviteBotToGroup(link: String, username:String, action:ParsedChatLinkAction?, rights: String?, isChannel: Bool)
     case botCommand(String)
     case hashtag(String)
@@ -58,6 +59,7 @@ public enum ParsedInAppLink {
     // MARK: NAGRAM
     case nagramSettings(link: String, section: String?, row: String?)
     case restorePurchase(link: String)
+    case dictator(link: String)
     case urlAuth(link: String)
     case loginCode(link: String, code: String)
     case folder(link: String, slug: String)
@@ -76,6 +78,7 @@ public enum ParsedInAppLink {
     case addStyle(link: String, slug: String)
     case noPaidMessagesToken(link: String, username: String, token: String)
     case contactToken(link: String, token: String, freeToken: String?)
+    case peer(link: String, peerId: PeerId, messageId: Int32?, openChat: Bool)
 }
 
 public enum ParsedStickerPack: Equatable {

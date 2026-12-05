@@ -4,8 +4,12 @@ import SwiftSignalKit
 import TelegramTheme
 import InputDataUI
 import Localization
+import LoomCore
+import LoomTelegram
+import LoomUI
 import AlertsUI
 import NagramCore
+import TelegramContext
 import TelegramCore
 import MtProtoKit
 import ApiCredentials
@@ -62,7 +66,7 @@ private func importConfiguration(_ context: NagramActionContext) {
             alert(for: context.window, info: nagramString("lng_nagram_config_read_error") + "\n\n" + error.localizedDescription)
             return
         }
-        nagramShowImportPreview(data, target: .file, window: context.window)
+        nagramShowImportPreview(data, target: .file, context: context.context, window: context.window)
     }
 }
 
@@ -90,26 +94,13 @@ private func importPreviewSections(_ plan: NagramExchangePlan) -> [String] {
     return sections
 }
 
-private func showImportPreviewModal(_ plan: NagramExchangePlan, window: Window, applied: (() -> Void)?) {
+private func showImportPreviewModal(_ plan: NagramExchangePlan, context: any AccountContextProtocol, window: Window, applied: (() -> Void)?) {
+    guard let environment = (context as? LoomUIContextProviding)?.loomUI else {
+        return
+    }
     let sections = importPreviewSections(plan)
-    let signal: Signal<InputDataSignalValue, NoError> = .single(InputDataSignalValue(entries: {
-        var entries: [InputDataEntry] = []
-        var sectionId: Int32 = 0
-        var index: Int32 = 0
-        entries.append(.sectionId(sectionId, type: .normal))
-        sectionId += 1
-        for section in sections {
-            entries.append(.desc(sectionId: sectionId, index: index, text: .plain(section), data: .init(color: theme.colors.text, viewType: .textTopItem)))
-            index += 1
-            entries.append(.sectionId(sectionId, type: .normal))
-            sectionId += 1
-        }
-        return entries
-    }()))
-    let controller = InputDataController(dataSignal: signal, title: nagramString("lng_nagram_config_preview"))
-    var close: (() -> Void)?
-    let interactions = ModalInteractions(acceptTitle: plan.changes.isEmpty ? strings().alertOK : nagramString("lng_nagram_config_apply"), accept: {
-        close?()
+    let libraries = LoomLibraries([LoomTelegramLibraries.nagram])
+    libraries.implementAction("nagram.submit") { _, _ in
         guard !plan.changes.isEmpty else {
             return
         }
@@ -123,18 +114,21 @@ private func showImportPreviewModal(_ plan: NagramExchangePlan, window: Window, 
         case let .failure(error):
             alert(for: window, info: nagramImportErrorText(error))
         }
-    }, singleButton: true)
-    let modal = InputDataModalController(controller, modalInteractions: interactions)
-    controller.leftModalHeader = ModalHeaderData(image: theme.icons.modalClose, handler: { [weak modal] in
-        modal?.close()
-    })
-    close = { [weak modal] in
-        modal?.close()
     }
-    showModal(with: modal, for: window)
+    if let modal = LoomScreens.make(
+        .bundled(id: "nagram.preview", bundle: .module),
+        environment: environment,
+        account: context,
+        title: nagramString("lng_nagram_config_preview"),
+        buttonTitle: plan.changes.isEmpty ? L.alert.ok : nagramString("lng_nagram_config_apply"),
+        state: ["sections": .list(sections.map(Value.string))],
+        libraries: libraries
+    ) as? ModalViewController {
+        showModal(with: modal, for: window)
+    }
 }
 
-func nagramShowImportPreview(_ data: Data, target: NagramExchangeTarget, window: Window, applied: (() -> Void)? = nil) {
+func nagramShowImportPreview(_ data: Data, target: NagramExchangeTarget, context: any AccountContextProtocol, window: Window, applied: (() -> Void)? = nil) {
     switch NagramExchange.plan(data, target: target) {
     case let .failure(error):
         alert(for: window, info: nagramImportErrorText(error))
@@ -143,7 +137,7 @@ func nagramShowImportPreview(_ data: Data, target: NagramExchangeTarget, window:
             alert(for: window, info: nagramString("lng_nagram_config_no_changes"))
             return
         }
-        showImportPreviewModal(plan, window: window, applied: applied)
+        showImportPreviewModal(plan, context: context, window: window, applied: applied)
     }
 }
 

@@ -6,6 +6,8 @@ PROJECTS=(
     Telegram.xcodeproj/project.pbxproj
     submodules/CodeSyntax/CodeSyntax/CodeSyntax.xcodeproj/project.pbxproj
     submodules/Sparkle/Sparkle.xcodeproj/project.pbxproj
+    submodules/Sparkle/Configurations/ConfigCommon.xcconfig
+    core-xprojects/Sparkle2/Sparkle.xcodeproj/project.pbxproj
     core-xprojects/OpenH264/OpenH264.xcodeproj/project.pbxproj
     core-xprojects/openssl/OpenSSLEncryption.xcodeproj/project.pbxproj
     core-xprojects/libopus/libopus.xcodeproj/project.pbxproj
@@ -18,6 +20,7 @@ PROJECTS=(
     core-xprojects/tde2e/tde2e.xcodeproj/project.pbxproj
     core-xprojects/wallet-engine/WalletEngine.xcodeproj/project.pbxproj
     core-xprojects/mtproto-engine/MTProtoEngine.xcodeproj/project.pbxproj
+    core-xprojects/nova-engine/NovaEngine.xcodeproj/project.pbxproj
 )
 TELEGRAM_CORE_MANIFEST=submodules/telegram-ios/submodules/TelegramCore/Package.swift
 SHADER_MANIFESTS=(
@@ -64,8 +67,8 @@ update() {
 }
 
 raise_deployment_target() {
-    perl -pi -e 's/(MACOSX_DEPLOYMENT_TARGET = )(?:10|11)(?:\.\d+)*;/${1}12.0;/g' "$2"
-    if grep -qE 'MACOSX_DEPLOYMENT_TARGET = "?1[01]\.' "$2"; then
+    perl -pi -e 's/("?MACOSX_DEPLOYMENT_TARGET"?\s*=\s*"?)(?:10|11)(?:\.\d+)*("?;?)/${1}12.0${2}/g' "$2"
+    if grep -qE '"?MACOSX_DEPLOYMENT_TARGET"? = "?1[01]\.' "$2"; then
         fail "unexpected layout, set 12.0 by hand: $1"
     fi
 }
@@ -101,7 +104,7 @@ restore_deployment_target() {
 
 relax_telegram_core_warnings() {
     perl -0pi -e '
-        s/swiftSettings: \[\.unsafeFlags\(\["-warnings-as-errors"\]\)\]/swiftSettings: [\n                .unsafeFlags([\n                    "-warnings-as-errors",\n                    "-Wwarning", "ImplicitStrongCapture"\n                ])\n            ]/
+        s/\.unsafeFlags\(\["-warnings-as-errors"\]\)/.unsafeFlags(["-warnings-as-errors", "-Wwarning", "ImplicitStrongCapture"])/
             unless /ImplicitStrongCapture/;
     ' "$2"
     if ! grep -q ImplicitStrongCapture "$2"; then
@@ -111,7 +114,7 @@ relax_telegram_core_warnings() {
 
 restore_telegram_core_warnings() {
     perl -0pi -e '
-        s/swiftSettings: \[\s*\.unsafeFlags\(\[\s*"-warnings-as-errors",\s*"-Wwarning",\s*"ImplicitStrongCapture"\s*\]\)\s*\]/swiftSettings: [.unsafeFlags(["-warnings-as-errors"])]/;
+        s/\.unsafeFlags\(\[\s*"-warnings-as-errors",\s*"-Wwarning",\s*"ImplicitStrongCapture"\s*\]\)/.unsafeFlags(["-warnings-as-errors"])/;
     ' "$2"
     if grep -q ImplicitStrongCapture "$2"; then
         fail "unexpected layout, restore by hand: $1"

@@ -505,7 +505,7 @@ private func runUpload(_ context: NagramActionContext) {
 
 private func preview(_ context: NagramActionContext, _ remote: NagramSyncEnvelope) {
     let service = NagramCloudSyncService.shared(context.context)
-    nagramShowImportPreview(remote.payload, target: .cloud, window: context.window, applied: {
+    nagramShowImportPreview(remote.payload, target: .cloud, context: context.context, window: context.window, applied: {
         service.applied(remote)
     })
 }

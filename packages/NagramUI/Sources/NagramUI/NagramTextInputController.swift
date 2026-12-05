@@ -1,49 +1,65 @@
 import Cocoa
 import TGUIKit
 import SwiftSignalKit
+import TelegramContext
 import TelegramTheme
 import InputDataUI
-import GeneralRows
-import Localization
+import LoomCore
+import LoomTelegram
+import LoomUI
 import NagramCore
 
-private let _id_value = InputDataIdentifier("_id_nagram_text_value")
-
-public func NagramTextInputController(title: String, value: String, placeholder: String, validate: ((String) -> String?)?, multiline: Bool = false, secure: Bool = false, limit: Int32 = 1024, save: @escaping (String) -> Void) -> InputDataModalController {
-    let errorValue = ValuePromise<String?>(nil, ignoreRepeated: true)
-
-    let signal = errorValue.get() |> deliverOnPrepareQueue |> map { error -> InputDataSignalValue in
-        var entries: [InputDataEntry] = []
-        entries.append(.sectionId(0, type: .normal))
-        entries.append(.input(sectionId: 1, index: 0, value: .string(value), error: error.map { InputDataValueError(description: $0, target: .data) }, identifier: _id_value, mode: secure ? .secure : .plain, data: .init(viewType: .singleItem), placeholder: nil, inputPlaceholder: placeholder, filter: { $0 }, limit: limit))
-        entries.append(.sectionId(1, type: .normal))
-        return InputDataSignalValue(entries: entries)
+public func NagramTextInputController(
+    context: any AccountContextProtocol,
+    title: String,
+    value: String,
+    placeholder: String,
+    validate: ((String) -> String?)?,
+    multiline: Bool = false,
+    secure: Bool = false,
+    limit: Int32 = 1024,
+    save: @escaping (String) -> Void
+) -> ModalViewController {
+    guard let environment = (context as? LoomUIContextProviding)?.loomUI else {
+        return ModalViewController(frame: NSMakeRect(0, 0, 340, 200))
     }
+    let errorValue = ValuePromise<String>("", ignoreRepeated: false)
+    let libraries = LoomLibraries([LoomTelegramLibraries.nagram])
+    var closeModal: (() -> Void)?
 
-    var close: (() -> Void)? = nil
-
-    let controller = InputDataController(dataSignal: signal, title: title, validateData: { data in
-        let raw = data[_id_value]?.stringValue ?? ""
+    libraries.implementSource("nagram.modalError") { _, _, update in
+        let disposable = (errorValue.get() |> deliverOnMainQueue).start(next: { message in
+            update(.string(message))
+        })
+        return { disposable.dispose() }
+    }
+    libraries.implementAction("nagram.submit") { args, _ in
+        let raw = args.first?.asString ?? ""
         let text = multiline ? raw.trimmingCharacters(in: .whitespacesAndNewlines) : raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
-        if let validate = validate, let error = validate(text) {
+        if let validate, let error = validate(text) {
             errorValue.set(error)
-            return .fail(.fields([_id_value: .shake]))
+            return
         }
         save(text)
-        close?()
-        return .none
-    })
-
-    let modalInteractions = ModalInteractions(acceptTitle: nagramString("lng_nagram_text_save"), accept: { [weak controller] in
-        _ = controller?.returnKeyAction()
-    }, singleButton: true)
-
-    let modalController = InputDataModalController(controller, modalInteractions: modalInteractions)
-    controller.leftModalHeader = ModalHeaderData(image: theme.icons.modalClose, handler: {
-        close?()
-    })
-    close = { [weak modalController] in
-        modalController?.modal?.close()
+        closeModal?()
     }
-    return modalController
+
+    let modal = LoomScreens.make(
+        .bundled(id: "nagram.textinput", bundle: .module),
+        environment: environment,
+        account: context,
+        title: title,
+        buttonTitle: nagramString("lng_nagram_text_save"),
+        state: [
+            "text": .string(value),
+            "placeholder": .string(placeholder),
+            "secure": .bool(secure),
+            "limit": .int(Int(limit)),
+        ],
+        libraries: libraries
+    ) as? ModalViewController ?? ModalViewController(frame: NSMakeRect(0, 0, 340, 200))
+    closeModal = { [weak modal] in
+        modal?.close()
+    }
+    return modal
 }

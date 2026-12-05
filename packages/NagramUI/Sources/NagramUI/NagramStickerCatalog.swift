@@ -8,7 +8,6 @@ import SwiftSignalKit
 import TelegramContext
 import EntertainmentUI
 import TelegramTheme
-import GeneralRows
 import InputDataUI
 import TelegramUtils
 
@@ -126,32 +125,24 @@ private func applyCatalogOrder(_ catalog: [NagramStickerCatalogEntry], installed
     showModalText(for: window, text: nagramString(changed == 0 ? "lng_nagram_catalog_unchanged" : "lng_nagram_catalog_submitted"))
 }
 
-private func catalogPreviewEntries(_ catalog: [NagramStickerCatalogEntry], installed: InstalledPacks, open: @escaping (NagramStickerCatalogEntry) -> Void, apply: @escaping () -> Void) -> [InputDataEntry] {
-    var entries: [InputDataEntry] = []
-    var sectionId: Int32 = 0
-    var index: Int32 = 0
-    entries.append(.sectionId(sectionId, type: .normal))
-    sectionId += 1
-    entries.append(.desc(sectionId: sectionId, index: index, text: .plain(nagramString("lng_nagram_catalog_preview_about")), data: .init(color: theme.colors.listGrayText, viewType: .textTopItem)))
-    index += 1
-    for (i, entry) in catalog.enumerated() {
+private func catalogPreviewGroups(_ catalog: [NagramStickerCatalogEntry], installed: InstalledPacks, open: @escaping (NagramStickerCatalogEntry) -> Void, apply: @escaping () -> Void) -> [NagramLoomGroup] {
+    let rows = catalog.enumerated().map { i, entry -> NagramLoomRow in
         let namespace = catalogTypes.first(where: { $0.1 == entry.type })?.0
         let isInstalled = namespace.flatMap { installed[$0] }?.contains(where: { $0.1.shortName.lowercased() == entry.shortName.lowercased() }) ?? false
         let value = nagramString(isInstalled ? "lng_nagram_catalog_installed" : "lng_nagram_catalog_open")
-        entries.append(.general(sectionId: sectionId, index: index, value: .none, error: nil, identifier: InputDataIdentifier("_id_catalog_\(i)"), data: .init(name: entry.title.isEmpty ? entry.shortName : entry.title, color: theme.colors.text, type: .nextContext(value), viewType: bestGeneralViewType(catalog, for: i), action: {
+        return NagramLoomRow(id: "catalog_\(i)", title: entry.title.isEmpty ? entry.shortName : entry.title, kind: .link(value: value, action: {
             open(entry)
-        })))
-        index += 1
+        }))
     }
-    entries.append(.sectionId(sectionId, type: .normal))
-    sectionId += 1
-    entries.append(.general(sectionId: sectionId, index: index, value: .none, error: nil, identifier: InputDataIdentifier("_id_catalog_apply"), data: .init(name: nagramString("lng_nagram_catalog_apply_order"), color: theme.colors.accent, type: .none, viewType: .singleItem, action: apply)))
-    index += 1
-    entries.append(.sectionId(sectionId, type: .normal))
-    return entries
+    return [
+        NagramLoomGroup(id: "catalog", header: nagramString("lng_nagram_catalog_preview_about"), footer: nil, rows: rows),
+        NagramLoomGroup(id: "apply", header: nil, footer: nil, rows: [
+            NagramLoomRow(id: "catalog_apply", title: nagramString("lng_nagram_catalog_apply_order"), kind: .action(value: nil, color: "accent", action: apply)),
+        ]),
+    ]
 }
 
-private func NagramStickerCatalogPreview(context: any AccountContextProtocol, catalog: [NagramStickerCatalogEntry]) -> InputDataController {
+private func NagramStickerCatalogPreview(context: any AccountContextProtocol, catalog: [NagramStickerCatalogEntry]) -> ViewController {
     let namespaces = catalogTypes.map { $0.0 }
     let installed: Signal<InstalledPacks, NoError> = context.account.postbox.combinedView(keys: [.itemCollectionInfos(namespaces: namespaces)]) |> map { view in
         var result: InstalledPacks = [:]
@@ -171,7 +162,9 @@ private func NagramStickerCatalogPreview(context: any AccountContextProtocol, ca
     }
     let open: (NagramStickerCatalogEntry) -> Void = { entry in
         let reference: StickerPackReference = .name(entry.shortName)
-        showModal(with: StickerPackPreviewModalController(context, peerId: nil, references: [entry.type == "emoji" ? .emoji(reference) : .stickers(reference)]), for: window())
+        if let modal = StickerPackPreviewModalController(context, peerId: nil, references: [entry.type == "emoji" ? .emoji(reference) : .stickers(reference)]) {
+            showModal(with: modal, for: window())
+        }
     }
     let apply: () -> Void = {
         guard let current = latest.with({ $0 }) else {
@@ -179,11 +172,11 @@ private func NagramStickerCatalogPreview(context: any AccountContextProtocol, ca
         }
         applyCatalogOrder(catalog, installed: current, context: context, window: window())
     }
-    let signal = installed |> deliverOnPrepareQueue |> map { value -> InputDataSignalValue in
+    let signal = installed |> map { value -> [NagramLoomGroup] in
         _ = latest.swap(value)
-        return InputDataSignalValue(entries: catalogPreviewEntries(catalog, installed: value, open: open, apply: apply))
+        return catalogPreviewGroups(catalog, installed: value, open: open, apply: apply)
     }
-    let controller = InputDataController(dataSignal: signal, title: nagramString("lng_nagram_catalog_preview"), removeAfterDisappear: false, hasDone: false, identifier: "nagram_sticker_catalog")
+    let controller = makeNagramSettingsScreen(context: context, title: nagramString("lng_nagram_catalog_preview"), groupsSignal: signal)
     getController = { [weak controller] in
         return controller
     }

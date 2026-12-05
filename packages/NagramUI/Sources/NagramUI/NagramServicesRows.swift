@@ -103,7 +103,7 @@ private func serviceRows(_ id: String) -> [NagramRow] {
         }
         return NagramKeychain.secret(for: item.credentialAccount) == nil ? nagramString("lng_nagram_menu_quick_rating_empty") : "••••"
     }, visible: { service(id)?.useKey ?? true }, run: { context in
-        let controller = NagramTextInputController(title: nagramString("lng_nagram_service_key"), value: "", placeholder: "sk-…", validate: nil, secure: true, save: { value in
+        let controller = NagramTextInputController(context: context.context, title: nagramString("lng_nagram_service_key"), value: "", placeholder: "sk-…", validate: nil, secure: true, save: { value in
             guard !value.isEmpty, let item = service(id) else {
                 return
             }

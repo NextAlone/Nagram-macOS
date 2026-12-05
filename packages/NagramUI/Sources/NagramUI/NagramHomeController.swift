@@ -5,7 +5,6 @@ import TelegramContext
 import TelegramTheme
 import TelegramUtils
 import InputDataUI
-import GeneralRows
 import NagramCore
 import Localization
 
@@ -16,56 +15,44 @@ public var nagramAppVersion: String {
 
 public let nagramSourceCodeUrl = "https://github.com/NextAlone/Nagram-macOS"
 
-private let _id_source = InputDataIdentifier("_id_nagram_source")
-
-private func _id_section(_ id: String) -> InputDataIdentifier {
-    return InputDataIdentifier("_id_nagram_section_\(id)")
-}
-
-private func entries(_ sections: [NagramSection], open: @escaping (NagramSection) -> Void) -> [InputDataEntry] {
-    var entries: [InputDataEntry] = []
-    var sectionId: Int32 = 0
-    var index: Int32 = 0
-
-    entries.append(.sectionId(sectionId, type: .normal))
-    sectionId += 1
-
-    entries.append(.general(sectionId: sectionId, index: index, value: .none, error: nil, identifier: _id_source, data: .init(name: nagramString("lng_nagram_source_code"), color: theme.colors.accent, type: .context(nagramAppVersion), viewType: .singleItem, action: {
-        if let url = URL(string: nagramSourceCodeUrl) {
-            NSWorkspace.shared.open(url)
-        }
-    })))
-    index += 1
-
-    entries.append(.sectionId(sectionId, type: .normal))
-    sectionId += 1
-
+private func homeGroups(_ sections: [NagramSection], open: @escaping (NagramSection) -> Void) -> [NagramLoomGroup] {
+    let sourceGroup = NagramLoomGroup(
+        id: "source",
+        header: nil,
+        footer: nil,
+        rows: [
+            NagramLoomRow(id: "source", title: nagramString("lng_nagram_source_code"), kind: .action(value: nagramAppVersion, color: "accent", action: {
+                if let url = URL(string: nagramSourceCodeUrl) {
+                    NSWorkspace.shared.open(url)
+                }
+            })),
+        ]
+    )
     let visible = sections.filter { !$0.rows().isEmpty }
-    for (i, section) in visible.enumerated() {
-        entries.append(.general(sectionId: sectionId, index: index, value: .none, error: nil, identifier: _id_section(section.id), data: .init(name: section.title, color: theme.colors.text, type: .next, viewType: bestGeneralViewType(visible, for: i), action: {
+    let sectionRows = visible.map { section in
+        NagramLoomRow(id: "section_\(section.id)", title: section.title, kind: .link(value: nil, action: {
             open(section)
-        })))
-        index += 1
+        }))
     }
-
-    entries.append(.desc(sectionId: sectionId, index: index, text: .plain(nagramString("lng_nagram_settings_note")), data: .init(color: theme.colors.listGrayText, viewType: .textBottomItem)))
-    index += 1
-
-    entries.append(.sectionId(sectionId, type: .normal))
-    sectionId += 1
-    return entries
+    let sectionsGroup = NagramLoomGroup(
+        id: "sections",
+        header: nil,
+        footer: nagramString("lng_nagram_settings_note"),
+        rows: sectionRows
+    )
+    return [sourceGroup, sectionsGroup]
 }
 
-public func NagramHomeController(context: any AccountContextProtocol) -> InputDataController {
+public func NagramHomeController(context: any AccountContextProtocol) -> ViewController {
     let sections = nagramSections()
     var getController: (() -> ViewController?)? = nil
     let open: (NagramSection) -> Void = { section in
         nagramPush(NagramSettingsController(context: context, section: section), from: getController?(), context: context)
     }
-    let signal: Signal<InputDataSignalValue, NoError> = languageSignal |> deliverOnPrepareQueue |> map { _ in
-        return InputDataSignalValue(entries: entries(sections, open: open))
+    let signal: Signal<[NagramLoomGroup], NoError> = languageSignal |> map { _ in
+        return homeGroups(sections, open: open)
     }
-    let controller = InputDataController(dataSignal: signal, title: nagramString("lng_nagram_settings"), removeAfterDisappear: false, hasDone: false, identifier: "nagram_home")
+    let controller = makeNagramSettingsScreen(context: context, title: nagramString("lng_nagram_settings"), groupsSignal: signal)
     getController = { [weak controller] in
         return controller
     }

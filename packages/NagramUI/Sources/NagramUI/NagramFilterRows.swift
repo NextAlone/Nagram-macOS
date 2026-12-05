@@ -89,7 +89,7 @@ func nagramFilterRows() -> [NagramRow] {
     }
     if current().rules.count < NagramFilterConfig.maxRules {
         rows.append(.action(title: nagramString("lng_nagram_filter_add"), run: { context in
-            let controller = NagramTextInputController(title: nagramString("lng_nagram_filter_pattern"), value: "", placeholder: "spam|ads", validate: validatePattern, limit: Int32(NagramFilterRule.maxPatternLength), save: { pattern in
+            let controller = NagramTextInputController(context: context.context, title: nagramString("lng_nagram_filter_pattern"), value: "", placeholder: "spam|ads", validate: validatePattern, limit: Int32(NagramFilterRule.maxPatternLength), save: { pattern in
                 let newRule = NagramFilterRule(title: pattern.count > 32 ? String(pattern.prefix(32)) : pattern, pattern: pattern, enabled: true)
                 updateFilters { $0.rules.append(newRule) }
             })

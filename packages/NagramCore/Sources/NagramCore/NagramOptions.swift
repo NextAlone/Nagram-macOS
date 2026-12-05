@@ -91,7 +91,7 @@ public enum NagramOptions {
     public static let accountNameInTitle = NagramOption<Bool>("nagram.accountNameInTitle", .device, false, .interface, "lng_nagram_account_name_in_title", [.notImplemented])
     public static let splitSettings = NagramOption<Bool>("nagram.splitSettings", .device, false, .interface, "lng_nagram_split_settings", [.notImplemented])
     public static let alwaysSeasonalDecorations = NagramOption<Bool>("nagram.alwaysSeasonalDecorations", .device, false, .interface, "lng_nagram_always_seasonal", [.requiresRestart, .notImplemented])
-    public static let mainMenu = NagramOption<String>("nagram.mainMenu", .device, "", .interface, "lng_nagram_main_menu", [], object: true)
+    public static let mainMenu = NagramOption<String>("nagram.mainMenu", .device, "", .interface, "lng_nagram_main_menu", [.notImplemented], object: true)
     public static let appIcon = NagramOption<String>("nagram.appIcon", .device, "", .interface, "lng_nagram_app_icon", [.localOnly, .notImplemented])
     public static let hideAppIconBadge = NagramOption<Bool>("nagram.hideAppIconBadge", .device, false, .interface, "lng_nagram_hide_app_icon_badge", [])
     public static let notificationDelay = NagramOption<Int>("nagram.notificationDelay", .device, 0, .interface, "lng_nagram_notification_delay", [], validate: NagramOptionRules.notificationDelay)
@@ -215,7 +215,7 @@ public enum NagramOptions {
     public static let sendTranslationChats = NagramOption<String>("nagram.sendTranslationChats", .account, "", .services, "lng_nagram_send_translation_chats", [], object: true)
     public static let snapshotCloudTheme = NagramOption<String>("nagram.snapshotCloudTheme", .account, "", .menu, "lng_nagram_snapshot_cloud_theme", [.hidden], object: true)
     public static let snapshotCloudAccount = NagramOption<String>("nagram.snapshotCloudAccount", .device, "", .menu, "lng_nagram_snapshot_cloud_theme", [.hidden])
-    public static let snapshot = NagramOption<String>("nagram.snapshot", .device, "", .menu, "lng_nagram_snapshot", [], object: true)
+    public static let snapshot = NagramOption<String>("nagram.snapshot", .device, "", .menu, "lng_nagram_snapshot", [.notImplemented], object: true)
     public static let cloudSyncState = NagramOption<String>("nagram.cloudSyncState", .account, "", .services, "lng_nagram_sync_title", [.hidden], object: true)
     public static let cloudSyncAuto = NagramOption<String>("nagram.cloudSyncAuto", .account, "", .services, "lng_nagram_sync_auto", [])
 

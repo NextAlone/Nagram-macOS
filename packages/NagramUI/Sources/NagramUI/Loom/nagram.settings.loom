@@ -1,0 +1,88 @@
+meta backKeyPassThrough = true
+meta swipeBackUsesDistanceThreshold = true
+
+import nagram
+import ui
+
+state groups = [] from nagram.groups()
+state activeChoice = ""
+
+on picked(choiceId) {
+    if activeChoice != "" {
+        nagram.pick(activeChoice, choiceId)
+        activeChoice = ""
+    }
+}
+
+component NagramRowContent(r) {
+    if r.kind == "toggle" {
+        HStack(spacing: 0) {
+            if r.info != "" {
+                RowTitleDesc(title: r.title, desc: r.info, enabled: r.enabled, descColor: "secondary")
+            } else {
+                RowTitle(text: r.title, enabled: r.enabled)
+            }
+            Spacer()
+            RowSwitch(on: r.on, enabled: r.enabled)
+        }.padding(h: 14).frame(minHeight: 40).fillWidth().pressColor(.highlight).disabled(!r.enabled).onTap {
+            if r.enabled { nagram.tap(r.id) }
+        }.id(r.id)
+    } else if r.kind == "choice" {
+        HStack(spacing: 0) {
+            if r.info != "" {
+                RowTitleDesc(title: r.title, desc: r.info, enabled: r.enabled, descColor: "secondary")
+            } else {
+                RowTitle(text: r.title, enabled: r.enabled)
+            }
+            Spacer()
+            RowValue(text: r.value)
+            RowNext()
+        }.padding(h: 14).frame(minHeight: 40).fillWidth().pressColor(.highlight).disabled(!r.enabled).tapOnPress().onTap {
+            if r.enabled {
+                activeChoice = r.id
+                ui.menu("picked", r.choices)
+            }
+        }.id(r.id)
+    } else if r.kind == "link" {
+        HStack(spacing: 0) {
+            if r.info != "" {
+                RowTitleDesc(title: r.title, desc: r.info, enabled: r.enabled, descColor: "secondary")
+            } else {
+                RowTitle(text: r.title, enabled: r.enabled)
+            }
+            Spacer()
+            if r.value != "" { RowValue(text: r.value) }
+            RowNext()
+        }.padding(h: 14).frame(minHeight: 40).fillWidth().pressColor(.highlight).disabled(!r.enabled).onTap {
+            if r.enabled { nagram.tap(r.id) }
+        }.id(r.id)
+    } else {
+        HStack(spacing: 0) {
+            if r.info != "" {
+                RowTitleDesc(title: r.title, desc: r.info, enabled: r.enabled, descColor: "secondary")
+            } else {
+                RowTitle(text: r.title, color: r.color, enabled: r.enabled)
+            }
+            Spacer()
+            if r.value != "" { RowValue(text: r.value) }
+        }.padding(h: 14).frame(minHeight: 40).fillWidth().pressColor(.highlight).disabled(!r.enabled).onTap {
+            if r.enabled { nagram.tap(r.id) }
+        }.id(r.id)
+    }
+}
+
+SettingsScreen {
+    for g in slice(groups, 0, 100) key g.id {
+        SectionGap()
+        if g.header != "" { Header(text: g.header) }
+        if count(g.rows) > 0 {
+            Card {
+                for r, i in slice(g.rows, 0, 200) key r.id {
+                    NagramRowContent(r: r)
+                    if i < count(g.rows) - 1 { RowSeparator() }
+                }
+            }
+        }
+        if g.footer != "" { Footer(text: g.footer) }
+    }
+}

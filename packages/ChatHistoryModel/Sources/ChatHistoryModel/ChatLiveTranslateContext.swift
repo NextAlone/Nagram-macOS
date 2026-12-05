@@ -1,9 +1,9 @@
 import Foundation
+import FoundationUtils
 import NaturalLanguage
 import Postbox
 import SwiftSignalKit
 import TelegramCore
-import Translate
 import InAppSettings
 import TGUIKit
 import TelegramContext
@@ -127,7 +127,7 @@ private func chatTranslationLanguageCode(_ code: String) -> String {
     case "iw":
         return "he"
     default:
-        return Translate.normalizeLanguageCode(language)
+        return ChatHistoryModelHooks.resolveNormalizeLanguageCode(language)
     }
 }
 
@@ -482,6 +482,8 @@ public final class ChatLiveTranslateContext {
     
     private let peerId: PeerId
     private let context: any AccountContextProtocol
+    private let visibleChoice: Promise<ChatTranslationState>?
+    private let visibleChoiceValue = Atomic(value: ChatTranslationState(baseLang: "", fromLang: "", toLang: nil, isEnabled: nil, paywall: false))
     
     
     
@@ -507,15 +509,31 @@ public final class ChatLiveTranslateContext {
         holderDisposable.dispose()
     }
     
-    public init(peerId: PeerId, context: any AccountContextProtocol) {
+    public init(peerId: PeerId, context: any AccountContextProtocol, visibleHistory: Signal<[Message], NoError>? = nil) {
         self.peerId = peerId
         self.context = context
+        let visibleChoice: Promise<ChatTranslationState>? = visibleHistory.map { _ in Promise(ChatTranslationState(baseLang: "", fromLang: "", toLang: nil, isEnabled: nil, paywall: false)) }
+        self.visibleChoice = visibleChoice
         
         let cachedData = getCachedDataView(peerId: peerId, postbox: context.account.postbox) |> map {
             $0
         }
         
-        let translationState = chatTranslationState(context: context, peerId: peerId)
+        let translationState: Signal<ChatTranslationState?, NoError>
+        if let visibleHistory = visibleHistory, let visibleChoice = visibleChoice {
+            translationState = combineLatest(visibleChatTranslationState(context: context, messages: visibleHistory), visibleChoice.get())
+            |> map { detected, choice -> ChatTranslationState? in
+                guard var detected = detected else {
+                    return nil
+                }
+                detected.toLang = choice.toLang
+                detected.isEnabled = choice.isEnabled
+                detected.tone = choice.tone
+                return detected
+            }
+        } else {
+            translationState = chatTranslationState(context: context, peerId: peerId)
+        }
         
         let autoTranslate = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.AutoTranslateEnabled(id: peerId))
 
@@ -562,7 +580,7 @@ public final class ChatLiveTranslateContext {
         shouldDisposable.set(should.start(next: { [weak self] state, appearance, isPremium, autoTranslate in
             self?.updateState { current in
                 var current = current
-                let to = Translate.normalizeLanguageCode(state?.toLang ?? appearance.languageCode)
+                let to = ChatHistoryModelHooks.resolveNormalizeLanguageCode(state?.toLang ?? appearance.languageCode)
                 let toUpdated = current.to != to
                 current.tone = state?.tone ?? .neutral
                 if let state = state, state.fromLang != to, state.fromLang != "" {
@@ -697,11 +715,11 @@ public final class ChatLiveTranslateContext {
             DispatchQueue.main.async {
                 switch error {
                 case .limitExceeded:
-                    showModalText(for: context.window, text: strings().loginFloodWait)
+                    showModalText(for: context.window, text: L.login.floodWait)
                 case .generic, .invalidMessageId, .invalidLanguage:
-                    showModalText(for: context.window, text: strings().unknownError)
+                    showModalText(for: context.window, text: L.unscoped.unknownError)
                 case .limitExceededPremium:
-                    showModalText(for: context.window, text: strings().unknownError)
+                    showModalText(for: context.window, text: L.unscoped.unknownError)
                 }
             }
         }, completed: { [weak self] in
@@ -772,7 +790,7 @@ public final class ChatLiveTranslateContext {
         
         let state = stateValue.with { $0 }
         
-        _ = updateChatTranslationStateInteractively(engine: context.engine, peerId: peerId, { current in
+        self.updateTranslationState({ current in
             var current = current
             if let isEnabled = current.isEnabled {
                 current.isEnabled = !isEnabled
@@ -780,11 +798,19 @@ public final class ChatLiveTranslateContext {
                 current.isEnabled = !state.autotranslate
             }
             return current
-        }).start()
+        })
     }
     
     public var state: Signal<State, NoError> {
         return statePromise.get()
+    }
+
+    private func updateTranslationState(_ f: @escaping (ChatTranslationState) -> ChatTranslationState) {
+        if let visibleChoice = self.visibleChoice {
+            visibleChoice.set(.single(self.visibleChoiceValue.modify(f)))
+        } else {
+            _ = updateChatTranslationStateInteractively(engine: self.context.engine, peerId: self.peerId, f).start()
+        }
     }
     
     private var holder: [MessageId: ChatTranslationSource] = [:]
@@ -833,29 +859,21 @@ public final class ChatLiveTranslateContext {
         }
     }
     
-    public func hideTranslation() {
-        _ = context.engine.messages.togglePeerMessagesTranslationHidden(peerId: self.peerId, hidden: true).start()
-        _ = updateChatTranslationStateInteractively(engine: context.engine, peerId: peerId, { current in
-            var current = current
-            current.isEnabled = false
-            return current
-        }).start()
-    }
     public func translate(toLang: String) -> Void {
-        _ = updateChatTranslationStateInteractively(engine: context.engine, peerId: peerId, { current in
+        self.updateTranslationState({ current in
             var current = current
             current.toLang = toLang
             current.isEnabled = true
             return current
-        }).start()
+        })
     }
 
     public func setTone(_ tone: TranslationTone) {
-        _ = updateChatTranslationStateInteractively(engine: context.engine, peerId: peerId, { current in
+        self.updateTranslationState({ current in
             var current = current
             current.tone = tone
             return current
-        }).start()
+        })
     }
 
     public func translateTranscription(_ messages: [Message]) {
@@ -901,11 +919,6 @@ public final class ChatLiveTranslateContext {
     public func enablePaywall() -> Void {
         _ = updateBaseAppSettingsInteractively(accountManager: context.sharedContext.accountManager, {
             $0.withUpdatedPaywall($0.paywall?.increase() ?? .initialize())
-        }).start()
-    }
-    public func disablePaywall() -> Void {
-        _ = updateBaseAppSettingsInteractively(accountManager: context.sharedContext.accountManager, {
-            $0.withUpdatedPaywall($0.paywall?.flush())
         }).start()
     }
 }
@@ -981,6 +994,41 @@ public func chatTranslationState(context: any AccountContextProtocol, peerId: En
     }
 }
 
+private func visibleChatTranslationState(context: any AccountContextProtocol, messages: Signal<[Message], NoError>) -> Signal<ChatTranslationState?, NoError> {
+    let baseLang = appAppearance.languageCode
+    return baseAppSettings(accountManager: context.sharedContext.accountManager)
+    |> mapToSignal { settings -> Signal<ChatTranslationState?, NoError> in
+        if !settings.translateChats {
+            return .single(nil)
+        }
+        let dontTranslateLanguages: [String] = settings.doNotTranslate.isEmpty ? [baseLang] : Array(settings.doNotTranslate)
+        return .single(nil)
+        |> then(
+            messages
+            |> filter { $0.count > 10 }
+            |> take(1)
+            |> deliverOn(prepareQueue)
+            |> map { messages -> ChatTranslationState? in
+                let latest = Array(messages.sorted(by: { $0.index < $1.index }).suffix(32))
+                guard let fromLang = mostFrequentLanguage(in: latest, minimumCount: 5), !dontTranslateLanguages.contains(fromLang) else {
+                    return nil
+                }
+                return ChatTranslationState(baseLang: baseLang, fromLang: fromLang, toLang: nil, isEnabled: nil, paywall: false)
+            }
+        )
+    }
+}
+
+public func chatDictationLanguage(visibleHistory: Signal<[Message], NoError>) -> Signal<String?, NoError> {
+    return visibleHistory
+    |> take(1)
+    |> deliverOn(prepareQueue)
+    |> map { messages -> String? in
+        return mostFrequentLanguage(in: Array(messages.sorted(by: { $0.index < $1.index }).suffix(32)), minimumCount: 2)
+    }
+    |> timeout(0.5, queue: prepareQueue, alternate: .single(nil))
+}
+
 private func mostFrequentLanguage(in messages: [Message], minimumCount: Int) -> String? {
     var fromLangs: [String: Int] = [:]
     var count = 0
@@ -1004,7 +1052,7 @@ private func mostFrequentLanguage(in messages: [Message], minimumCount: Int) -> 
                 continue
             }
 
-            let fromLang = Translate.detectLanguage(for: text)
+            let fromLang = ChatHistoryModelHooks.shared.detectLanguage(text)
             if let fromLang = fromLang {
                 fromLangs[fromLang] = (fromLangs[fromLang] ?? 0) + 1
                 count += 1

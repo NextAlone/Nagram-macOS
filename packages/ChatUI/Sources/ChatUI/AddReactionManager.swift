@@ -11,6 +11,8 @@ import LocalAnimations
 import Localization
 import StarsUI
 import TelegramContext
+import InlineStickers
+import Reactions
 import TelegramMediaUtils
 import TelegramTheme
 import TelegramUtils
@@ -44,6 +46,39 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
         private var starBackground: SimpleGradientLayer?
         
         private let parentWindow: Window?
+
+        func stickerFrame() -> StickerFrame? {
+            guard reaction.value != .stars else { return nil }
+            let fileId = reaction.selectedAnimation?.fileId ?? MediaId(namespace: Namespaces.Media.CloudFile, id: reaction.fileId)
+            if let layer = player.layer?.sublayers?.last, layer.contents != nil {
+                return StickerFrame(fileId: fileId, layer: layer, player: player)
+            }
+            if let imageView, imageView.superview != nil, imageView.animateLayer.contents != nil {
+                return StickerFrame(fileId: fileId, layer: imageView.animateLayer)
+            }
+            return nil
+        }
+
+        override var accessibilityDefaultLabel: String? {
+            switch reaction {
+            case .stars:
+                return L.voiceOver.commonStars
+            case let .builtin(value, _, _, _, _):
+                if case let .builtin(emoji) = value {
+                    return emoji
+                }
+                return L.voiceOver.commonEmoji
+            case let .custom(_, _, file, _):
+                if let alt = file?.customEmojiText, !alt.isEmpty {
+                    return alt
+                }
+                return L.voiceOver.commonEmoji
+            }
+        }
+
+        override func isAccessibilitySelected() -> Bool {
+            return reaction.isSelected
+        }
         
         required init(frame frameRect: NSRect, context: any AccountContextProtocol, reaction: ContextReaction, add: @escaping(MessageReaction.Reaction, Bool, NSRect?)->Void, addLarge: ((MessageReaction.Reaction, NSRect?)->Void)?, canSendReactions: @escaping () -> Bool, theme: TelegramPresentationTheme, message: Message?, parentWindow: Window? = nil) {
             
@@ -71,7 +106,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
                     starBackground?.type = .radial
                     starBackground?.colors =  [NSColor(0xFFAC04).withAlphaComponent(0.28),
                                                NSColor(0xFFCA35).withAlphaComponent(0.14),
-                                               NSColor(0xFFCA35).withAlphaComponent(0.0)].map { $0.cgColor }
+                                               NSColor(0xFFCA35).withAlphaComponent(0.0)].map { theme.contentFilter.apply($0).cgColor }
                     
                     starBackground?.startPoint = NSMakePoint(0.5, 0.5)
                     starBackground?.endPoint = NSMakePoint(1, 1)
@@ -139,7 +174,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
             |> deliverOnMainQueue
             
             disposable.set(signal.start(next: { [weak self] resourceData in
-                if let data = try? Data(contentsOf: URL.init(fileURLWithPath: resourceData.path)) {
+                if let data = resourceData.read() {
                     self?.selectAnimationData = data
                     if !isLite {
                         let apply:()->Void = {
@@ -187,7 +222,9 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
                         AppMenu.closeAll()
                         return
                     }
-                    showModal(with: Star_ReactionsController(context: context, source: .message(.init(message))), for: getWindow())
+                    if let controller = Star_ReactionsController(context: context, source: .message(.init(message))) {
+                        showModal(with: controller, for: getWindow())
+                    }
                     AppMenu.closeAll()
                 }
                 self.set(handler: { _ in
@@ -201,7 +238,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
                 
                 contextMenu = {
                     let menu = ContextMenu()
-                    menu.addItem(ContextMenuItem(strings().chatContextReactionQuick, handler: {
+                    menu.addItem(ContextMenuItem(L.chat.contextReactionQuick, handler: {
                         context.reactions.updateQuick(reaction.value)
                     }, itemImage: MenuAnimation.menu_add_to_favorites.value))
                     return menu
@@ -212,7 +249,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
             
             
             if reaction.isSelected {
-                let size = ContextAddReactionsListView.showMoreSize
+                let size: CGFloat = 30
                 let view: NSView
                 if TelegramUtilsHooks.shared.isLite(.blur) {
                     let solid = View()
@@ -361,7 +398,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
 //                self.imageView?.removeFromSuperview()
                             
                 appearDisposable.set(signal.start(next: { [weak self] resourceData in
-                    if let data = try? Data(contentsOf: URL.init(fileURLWithPath: resourceData.path)) {
+                    if let data = resourceData.read() {
                         if let timestamp = self?.timestamp, Date().timeIntervalSince1970 - timestamp > 0.1 {
                             return
                         }
@@ -374,7 +411,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
             
         }
         
-        required init?(coder: NSCoder) {
+        required convenience init?(coder: NSCoder) {
             fatalError("init(coder:) has not been implemented")
         }
         
@@ -409,7 +446,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
             }
             addSubview(self.imageView)
             self.imageView.isAccessibilityDecorative = true
-            self.setAccessibilityLabel(strings().voiceOverCommonMore)
+            self.setAccessibilityLabel(L.voiceOver.commonMore)
             self.imageView.image = theme.icons.reactions_show_more
             self.imageView.sizeToFit()
         }
@@ -463,7 +500,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
             }
         }
         
-        public required init?(coder: NSCoder) {
+        public required convenience init?(coder: NSCoder) {
             fatalError("init(coder:) has not been implemented")
         }
         
@@ -510,18 +547,20 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
         
         
         let theme = presentation
-        
-        if #available(macOS 26.0, *), System.liquidGlass, System.liquidGlassAvailable, !TelegramUtilsHooks.shared.isLite(.blur) {
+        let usesBlur = System.blurEnabled
+
+        if #available(macOS 26.0, *), System.liquidGlass, System.liquidGlassAvailable {
             let container = FlippedGlassEffectContainerView(frame: frameRect.size.bounds, flipped: true)
             container.spacing = 8
             let content = GlassContentView(frame: frameRect.size.bounds)
             container.contentView = content
             let appearance = NSAppearance.themed(isDark: presentation.colors.isDark)
             for _ in 0 ..< (hasBubble ? 2 : 1) {
-                let glass = NSGlassEffectView(frame: .zero)
+                let glass = AdaptiveGlassEffectView(frame: .zero)
                 glass.style = .regular
-                glass.tintColor = presentation.colors.background.withAlphaComponent(0.3)
                 glass.appearance = appearance
+                glass.applyForcedAppearance(presentation.colors.isDark ? .forceDark : .forceLight)
+                glass.tintColor = AppMenu.Presentation(colors: theme.colors).glassTintColor
                 content.addSubview(glass)
                 glassShapes.append(glass)
             }
@@ -529,7 +568,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
             addSubview(container)
         }
         backgroundView.layer?.mask = maskLayer
-        if !TelegramUtilsHooks.shared.isLite(.blur) {
+        if usesBlur {
             self.visualEffect.state = .active
             self.visualEffect.wantsLayer = true
             self.visualEffect.blendingMode = hasBubble ? .behindWindow : .withinWindow
@@ -575,20 +614,21 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
         topGradient.shadowBackground = theme.colors.background.withAlphaComponent(1)
         topGradient.direction = .horizontal(false)
         
-        let usesMaterial: Bool
-        if #available(macOS 11.0, *), !TelegramUtilsHooks.shared.isLite(.blur) {
-            usesMaterial = true
+        if usesBlur, glassContainer == nil {
             visualEffect.material = .menu
             visualEffect.appearance = NSAppearance.themed(isDark: theme.colors.isDark)
-            backgroundColorView.backgroundColor = glassContainer == nil ? .menuFallbackVeil(isDark: theme.colors.isDark) : .clear
-        } else {
-            usesMaterial = false
-            backgroundColorView.backgroundColor = theme.colors.background
-        }
-        if #available(macOS 11.0, *), !TelegramUtilsHooks.shared.isLite(.blur), glassContainer == nil {
             backgroundView.addSubview(visualEffect)
         }
-        backgroundView.addSubview(backgroundColorView)
+        backgroundColorView.layer?.isOpaque = false
+        if glassContainer != nil {
+            layer?.isOpaque = false
+            backgroundView.layer?.isOpaque = false
+        }
+        if glassContainer == nil {
+            backgroundColorView.backgroundColor = AppMenu.Presentation(colors: theme.colors)
+                .backdropColor(nativeGlass: false, blur: usesBlur)
+            backgroundView.addSubview(backgroundColorView)
+        }
 
         
         
@@ -596,7 +636,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
         backgroundView.addSubview(scrollView)
         addSubview(showMore)
         
-        if !usesMaterial {
+        if !usesBlur && glassContainer == nil {
             backgroundView.addSubview(topGradient)
             backgroundView.addSubview(bottomGradient)
         }
@@ -615,7 +655,6 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
                 
                 if calc > 30, !clicked {
                     self?.showMore.send(event: .Click)
-                    AppMenu.closeAll()
                     clicked = true
                     return false
                 }
@@ -689,14 +728,11 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
         })
     }
     
-    public func collect() -> [Int : LottiePlayerView] {
-        var frames:[Int : LottiePlayerView] = [:]
-        for (i, view) in self.documentView.subviews.enumerated() {
-            if let view = view as? ReactionView {
-                frames[i] = view.player
-            }
+    public func collect() -> [StickerFrame] {
+        return documentView.subviews.compactMap { view in
+            guard let reaction = view as? ReactionView, !reaction.visibleRect.isEmpty else { return nil }
+            return reaction.stickerFrame()
         }
-        return frames
     }
     
     public func invokeFirst() {
@@ -780,13 +816,13 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
         var width = CGFloat(min(count, maxCount)) * self.size.width
         width += CGFloat(min(count, maxCount)) * 3
         if maxCount != .max, allowToAll {
-            width += self.size.width
+            width += self.size.width + 3
         }
         return width
     }
     
     
-    public required init?(coder: NSCoder) {
+    public required convenience init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
     
@@ -795,15 +831,16 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
     }
 
     deinit {
-        appearTimer?.invalidate()
-        tailTimer?.invalidate()
+        appearAnimator?.invalidate()
+        tailAnimator?.invalidate()
         if let boundsObserver {
             NotificationCenter.default.removeObserver(boundsObserver)
         }
     }
 
-    private var appearTimer: Foundation.Timer?
-    private var tailTimer: Foundation.Timer?
+    private var appearAnimator: ConstantDisplayLinkAnimator?
+    private var tailAnimator: ConstantDisplayLinkAnimator?
+    private var finishAppear: (() -> Void)?
     private var isAppearing: Bool = false
 
     private func collapseTail() {
@@ -812,11 +849,12 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
         }
         let tail = glassShapes[1]
         let bar = barRect(size: frame.size)
+        finishAppear?()
         let from = tail.frame
         var start: CFTimeInterval?
         isAppearing = true
-        tailTimer?.invalidate()
-        let timer = Foundation.Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] timer in
+        tailAnimator?.invalidate()
+        let animator = ConstantDisplayLinkAnimator(framesPerSecond: .max, update: { [weak self] _ in
             let now = CACurrentMediaTime()
             let begin = start ?? now
             start = begin
@@ -832,19 +870,19 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
             }
             CATransaction.commit()
             if progress >= 1 {
-                timer.invalidate()
                 tail.isHidden = true
                 guard let self else {
                     return
                 }
-                self.tailTimer = nil
+                self.tailAnimator?.invalidate()
+                self.tailAnimator = nil
                 self.isAppearing = false
                 self.hasBubble = false
                 self.updateLayout(size: self.frame.size, transition: .immediate)
             }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        tailTimer = timer
+        })
+        tailAnimator = animator
+        animator.isPaused = false
     }
 
     public var canAppearFromCursor: Bool {
@@ -904,8 +942,9 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
             guard let self else {
                 return
             }
-            self.appearTimer?.invalidate()
-            self.appearTimer = nil
+            self.appearAnimator?.invalidate()
+            self.appearAnimator = nil
+            self.finishAppear = nil
             self.isAppearing = false
             for (view, _) in revealed {
                 view.layer?.opacity = 1
@@ -921,10 +960,10 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
             self.updateScroll()
         }
 
-        let timer = Foundation.Timer(timeInterval: 1.0 / 120.0, repeats: true) { timer in
+        self.finishAppear = finish
+        let animator = ConstantDisplayLinkAnimator(framesPerSecond: .max, update: { [weak self] _ in
             let seconds = CACurrentMediaTime() - start
             if seconds >= duration {
-                timer.invalidate()
                 finish()
                 return
             }
@@ -987,9 +1026,10 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
                 view.layer?.opacity = Float(progress)
             }
             CATransaction.commit()
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        appearTimer = timer
+        })
+        appearAnimator?.invalidate()
+        appearAnimator = animator
+        animator.isPaused = false
     }
 
     private func barRect(size: NSSize) -> NSRect {
@@ -1071,7 +1111,7 @@ public final class ContextAddReactionsListView : View, StickerFramesCollector, A
         }
     }
     
-    private static let showMoreInset: CGFloat = 5
+    private static let showMoreInset: CGFloat = 7
     private static var showMoreSize: CGFloat {
         return size.height + 6 - showMoreInset * 2
     }
