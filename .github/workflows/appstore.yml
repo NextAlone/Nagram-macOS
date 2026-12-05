@@ -244,6 +244,9 @@ jobs:
         run: |
           set -euo pipefail
           APP="$ARCHIVE/Products/Applications/Telegram.app"
+          rm -rf "$APP/Contents/Frameworks/Sparkle.framework"
+          rm -f "$APP/Contents/Helpers/TelegramUpdateDelta"
+          rmdir "$APP/Contents/Helpers" 2>/dev/null || true
           sign_xpc_dir() {
             local dir="$1"
             [ -d "$dir" ] || return 0
@@ -260,6 +263,14 @@ jobs:
               codesign -f -s - --entitlements "$ent" "$xpc"
             done
           }
+          for f in "$APP/Contents/Frameworks"/*.dylib "$APP/Contents/Frameworks"/*.framework; do
+            [ -e "$f" ] || continue
+            codesign -f -s - "$f"
+          done
+          for helper in "$APP/Contents/Helpers"/*; do
+            [ -f "$helper" ] || continue
+            codesign -f -s - "$helper"
+          done
           sign_xpc_dir "$APP/Contents/PlugIns/TelegramShare.appex/Contents/XPCServices"
           codesign -f -s - --entitlements TelegramShare/TelegramShare.entitlements "$APP/Contents/PlugIns/TelegramShare.appex"
           sign_xpc_dir "$APP/Contents/XPCServices"

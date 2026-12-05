@@ -4870,7 +4870,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# NAGRAM: the updater is compiled out under APP_STORE and the app links Sparkle weakly,\n# but Sparkle's Autoupdate.app is not sandboxed, which the Mac App Store rejects.\nif [ \"$SOURCE\" = \"APP_STORE\" ]; then\n    rm -rf \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/Sparkle.framework\"\nfi\n";
+			shellScript = "# NAGRAM: the updater is compiled out under APP_STORE and the app links Sparkle weakly,\n# but Sparkle's Autoupdate.app and TelegramUpdateDelta are not sandboxed, which the Mac App Store rejects.\nif [ \"$SOURCE\" = \"APP_STORE\" ]; then\n    rm -rf \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/Sparkle.framework\"\n    rm -f \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/TelegramUpdateDelta\"\n    rmdir \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers\" 2>/dev/null || true\nfi\n";
 		};
 		F26000000000000000000001 /* Embed Sparkle 2 */ = {
 			isa = PBXShellScriptBuildPhase;
