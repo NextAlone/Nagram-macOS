@@ -79,7 +79,7 @@ public enum NagramExchange {
 
     public static func modifiedOptions(_ settings: NagramSettings = .shared) -> [NagramOptionInfo] {
         return NagramOptions.all.filter { info in
-            guard !info.flags.contains(.hidden) else { return false }
+            guard !info.flags.contains(.hidden), !info.flags.contains(.notImplemented) else { return false }
             return settings.rawValue(for: info) != nil
         }
     }

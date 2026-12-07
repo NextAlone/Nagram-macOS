@@ -116,6 +116,7 @@ final class NagramExchangeTests: XCTestCase {
             return XCTFail("apply failed")
         }
         XCTAssertTrue(settings.get(NagramOptions.recentChats))
+        XCTAssertEqual(NagramExchange.modifiedOptions(settings).map { $0.key }, ["nagram.secondsInMessages"])
     }
 
     func testUnavailableOptionsAreReportedWithoutChanges() {
