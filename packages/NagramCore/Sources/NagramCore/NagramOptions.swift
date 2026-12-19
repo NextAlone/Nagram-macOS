@@ -70,6 +70,7 @@ public enum NagramOptions {
     public static let previewVoice = NagramOption<Bool>("nagram.previewVoice", .device, false, .compose, "lng_nagram_preview_voice", [.notImplemented])
     public static let previewRoundVideo = NagramOption<Bool>("nagram.previewRoundVideo", .device, false, .compose, "lng_nagram_preview_round_video", [.notImplemented])
     public static let confirmPrivateCall = NagramOption<Bool>("nagram.confirmPrivateCall", .device, false, .compose, "lng_nagram_confirm_private_call", [])
+    public static let confirmStarsReaction = NagramOption<Bool>("nagram.confirmStarsReaction", .device, false, .compose, "lng_nagram_confirm_stars_reaction", [])
     public static let forwardBeforeComment = NagramOption<Bool>("nagram.forwardBeforeComment", .device, false, .compose, "lng_nagram_forward_before_comment", [])
     public static let showRpcErrors = NagramOption<Bool>("nagram.showRpcErrors", .device, false, .services, "lng_nagram_show_rpc_errors", [.localOnly, .notImplemented])
     public static let filters = NagramOption<String>("nagram.filters", .account, "", .rules, "lng_nagram_filter_rules", [.refreshMessageView], object: true)
@@ -156,6 +157,7 @@ public enum NagramOptions {
     public static let hidePrivateReactions = NagramOption<Bool>("nagram.hidePrivateReactions", .device, false, .messages, "lng_nagram_hide_private_reactions", [.refreshMessageView])
     public static let hideGroupReactions = NagramOption<Bool>("nagram.hideGroupReactions", .device, false, .messages, "lng_nagram_hide_group_reactions", [.refreshMessageView])
     public static let hideChannelReactions = NagramOption<Bool>("nagram.hideChannelReactions", .device, false, .messages, "lng_nagram_hide_channel_reactions", [.refreshMessageView])
+    public static let hideChannelStarsReaction = NagramOption<Bool>("nagram.hideChannelStarsReaction", .device, false, .messages, "lng_nagram_hide_channel_stars_reaction", [.refreshMessageView])
     public static let hideReactionMenu = NagramOption<Bool>("nagram.hideReactionMenu", .device, false, .messages, "lng_nagram_hide_reaction_menu", [])
     public static let hideReactionMenuWhenSelecting = NagramOption<Bool>("nagram.hideReactionMenuWhenSelecting", .device, false, .messages, "lng_nagram_hide_reaction_menu_when_selecting", [])
     public static let moveWhoReactedToTop = NagramOption<Bool>("nagram.moveWhoReactedToTop", .device, false, .messages, "lng_nagram_move_who_reacted_to_top", [])
@@ -289,6 +291,7 @@ public enum NagramOptions {
         previewVoice.info,
         previewRoundVideo.info,
         confirmPrivateCall.info,
+        confirmStarsReaction.info,
         forwardBeforeComment.info,
         showRpcErrors.info,
         filters.info,
@@ -375,6 +378,7 @@ public enum NagramOptions {
         hidePrivateReactions.info,
         hideGroupReactions.info,
         hideChannelReactions.info,
+        hideChannelStarsReaction.info,
         hideReactionMenu.info,
         hideReactionMenuWhenSelecting.info,
         moveWhoReactedToTop.info,
@@ -438,4 +442,19 @@ public enum NagramOptions {
         cloudSyncState.info,
         cloudSyncAuto.info,
     ]
+
+    public static func shouldHideChannelStarsReaction(isPremium: Bool) -> Bool {
+        return isPremium && hideChannelStarsReaction.value
+    }
+
+    public static func shouldConfirmStarsReaction(isPremium: Bool) -> Bool {
+        return isPremium && confirmStarsReaction.value
+    }
+
+    public static func confirmStarsReactionText(count: Int) -> String {
+        if count == 1 {
+            return nagramString("lng_nagram_confirm_send_stars_reaction_one")
+        }
+        return nagramString("lng_nagram_confirm_send_stars_reaction_many").replacingOccurrences(of: "%d", with: "\(count)")
+    }
 }

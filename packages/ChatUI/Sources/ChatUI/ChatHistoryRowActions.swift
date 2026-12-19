@@ -463,6 +463,13 @@ extension ChatHistoryRowActions {
             let messageId = message.id
             let applyStarsReaction: (NSRect?) -> Void = { fromRect in
                 reactionMessageAction { current in
+                    // MARK: NAGRAM
+                    if NagramOptions.shouldConfirmStarsReaction(isPremium: context.isPremium) {
+                        verifyAlert(for: context.window, information: NagramOptions.confirmStarsReactionText(count: 1), successHandler: { _ in
+                            context.reactions.sendStarsReaction(current.id, count: 1, fromRect: fromRect)
+                        })
+                        return
+                    }
                     context.reactions.sendStarsReaction(current.id, count: 1, fromRect: fromRect)
                 }
             }
@@ -587,7 +594,8 @@ extension ChatHistoryRowActions {
                     accessToAll = false
                 }
                 
-                if let starsAllowed, starsAllowed {
+                // MARK: NAGRAM
+                if let starsAllowed, starsAllowed, !NagramOptions.shouldHideChannelStarsReaction(isPremium: context.isPremium) {
                     available.insert(.stars(file: LocalAnimatedSticker.premium_reaction_6.file, isSelected: isSelected(.stars)), at: 0)
                 }
                 

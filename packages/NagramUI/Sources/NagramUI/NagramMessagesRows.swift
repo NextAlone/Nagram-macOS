@@ -28,6 +28,7 @@ func nagramMessagesRows() -> [NagramRow] {
     rows.append(.toggle(o.hidePrivateReactions, enabled: { !o.hideReactions.value }))
     rows.append(.toggle(o.hideGroupReactions, enabled: { !o.hideReactions.value }))
     rows.append(.toggle(o.hideChannelReactions, enabled: { !o.hideReactions.value }))
+    rows.append(.toggle(NagramOptions.hideChannelStarsReaction, premiumOnly: true))
     rows.append(.toggle(o.hideReactionMenu))
     rows.append(.toggle(o.hideReactionMenuWhenSelecting))
     rows.append(.toggle(o.moveWhoReactedToTop))

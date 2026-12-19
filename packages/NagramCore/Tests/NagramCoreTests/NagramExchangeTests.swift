@@ -149,6 +149,27 @@ final class NagramExchangeTests: XCTestCase {
         XCTAssertTrue(plan(["nagram.inlineBotRules": ["version": 1, "rules": [rule]]]).adjustedKeys.isEmpty)
     }
 
+    func testChannelStarsReactionPremiumGating() {
+        XCTAssertEqual(NagramOptions.hideChannelStarsReaction.key, "nagram.hideChannelStarsReaction")
+        XCTAssertEqual(NagramOptions.confirmStarsReaction.key, "nagram.confirmStarsReaction")
+        XCTAssertFalse(NagramOptions.hideChannelStarsReaction.fallback)
+        XCTAssertFalse(NagramOptions.confirmStarsReaction.fallback)
+        let savedHide = NagramOptions.hideChannelStarsReaction.value
+        let savedConfirm = NagramOptions.confirmStarsReaction.value
+        defer {
+            NagramOptions.hideChannelStarsReaction.set(savedHide)
+            NagramOptions.confirmStarsReaction.set(savedConfirm)
+        }
+        NagramOptions.hideChannelStarsReaction.set(true)
+        NagramOptions.confirmStarsReaction.set(true)
+        XCTAssertFalse(NagramOptions.shouldHideChannelStarsReaction(isPremium: false))
+        XCTAssertTrue(NagramOptions.shouldHideChannelStarsReaction(isPremium: true))
+        XCTAssertFalse(NagramOptions.shouldConfirmStarsReaction(isPremium: false))
+        XCTAssertTrue(NagramOptions.shouldConfirmStarsReaction(isPremium: true))
+        XCTAssertEqual(NagramOptions.confirmStarsReactionText(count: 1), nagramString("lng_nagram_confirm_send_stars_reaction_one"))
+        XCTAssertTrue(NagramOptions.confirmStarsReactionText(count: 5).contains("5"))
+    }
+
     func testNotImplementedFlagMatchesTheCode() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let expression = try NSRegularExpression(pattern: "NagramOptions\\.([A-Za-z0-9]+)\\b")

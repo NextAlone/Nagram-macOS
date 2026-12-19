@@ -21,7 +21,7 @@ public struct NagramActionContext {
 public enum NagramRow {
     case header(String)
     case footer(String)
-    case toggle(NagramOption<Bool>, title: String? = nil, info: String? = nil, visible: (() -> Bool)? = nil, enabled: (() -> Bool)? = nil)
+    case toggle(NagramOption<Bool>, title: String? = nil, info: String? = nil, visible: (() -> Bool)? = nil, enabled: (() -> Bool)? = nil, premiumOnly: Bool = false)
     case choice(NagramOption<Int>, title: String? = nil, choices: [NagramChoice<Int>], info: String? = nil, visible: (() -> Bool)? = nil)
     case stringChoice(NagramOption<String>, title: String? = nil, choices: [NagramChoice<String>], info: String? = nil, visible: (() -> Bool)? = nil)
     case text(NagramOption<String>, title: String? = nil, placeholder: String = "", info: String? = nil, validate: ((String) -> String?)? = nil, visible: (() -> Bool)? = nil)
@@ -35,14 +35,14 @@ public enum NagramRow {
         switch self {
         case .header, .footer:
             return true
-        case let .toggle(_, _, _, visible, _), let .choice(_, _, _, _, visible), let .stringChoice(_, _, _, _, visible), let .text(_, _, _, _, _, visible), let .page(_, _, _, visible, _), let .action(_, _, _, _, visible, _), let .boundToggle(_, _, _, _, _, visible), let .boundText(_, _, _, _, _, _, _, _, visible), let .boundChoice(_, _, _, _, _, visible):
+        case let .toggle(_, _, _, visible, _, _), let .choice(_, _, _, _, visible), let .stringChoice(_, _, _, _, visible), let .text(_, _, _, _, _, visible), let .page(_, _, _, visible, _), let .action(_, _, _, _, visible, _), let .boundToggle(_, _, _, _, _, visible), let .boundText(_, _, _, _, _, _, _, _, visible), let .boundChoice(_, _, _, _, _, visible):
             return visible?() ?? true
         }
     }
 
     var searchKey: String? {
         switch self {
-        case let .toggle(option, _, _, _, _):
+        case let .toggle(option, _, _, _, _, _):
             return option.key
         case let .choice(option, _, _, _, _):
             return option.key
@@ -61,7 +61,7 @@ public enum NagramRow {
 
     var title: String? {
         switch self {
-        case let .toggle(option, title, _, _, _):
+        case let .toggle(option, title, _, _, _, _):
             return title ?? nagramString(option.titleKey)
         case let .choice(option, title, _, _, _):
             return title ?? nagramString(option.titleKey)
@@ -78,7 +78,7 @@ public enum NagramRow {
 
     var requiresRestart: Bool {
         switch self {
-        case let .toggle(option, _, _, _, _):
+        case let .toggle(option, _, _, _, _, _):
             return option.flags.contains(.requiresRestart)
         case let .choice(option, _, _, _, _):
             return option.flags.contains(.requiresRestart)

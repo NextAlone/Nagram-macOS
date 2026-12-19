@@ -863,3 +863,8 @@
 "lng_nagram_sync_auto_failed_short" = "自動備份失敗";
 "lng_nagram_sync_auto_paused" = "已被其他裝置修改";
 "lng_nagram_sync_timeout" = "備份在一分鐘內沒有完成，已取消。請檢查網路後重試。";
+"lng_nagram_hide_channel_stars_reaction" = "隱藏頻道傳送 Star 表情回應";
+"lng_nagram_confirm_stars_reaction" = "傳送 Star 表情回應前確認";
+"lng_nagram_premium_required" = "需要 Telegram Premium";
+"lng_nagram_confirm_send_stars_reaction_one" = "確定傳送 1 個 Star 表情回應嗎？";
+"lng_nagram_confirm_send_stars_reaction_many" = "確定傳送 %d 個 Star 表情回應嗎？";

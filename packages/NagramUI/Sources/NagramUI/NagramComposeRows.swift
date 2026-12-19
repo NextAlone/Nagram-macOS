@@ -46,6 +46,7 @@ func nagramComposeRows() -> [NagramRow] {
     rows.append(.toggle(o.confirmSticker))
     rows.append(.toggle(o.confirmGif))
     rows.append(.toggle(o.confirmPrivateCall))
+    rows.append(.toggle(NagramOptions.confirmStarsReaction, premiumOnly: true))
 
     rows.append(.header(nagramString("lng_nagram_forwarding")))
     rows.append(.toggle(o.forwardBeforeComment))

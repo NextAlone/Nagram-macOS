@@ -214,7 +214,7 @@ private func valueTitle<T: Equatable>(_ choices: [NagramChoice<T>], _ value: T) 
     return choices.first(where: { $0.value == value })?.title ?? "\(value)"
 }
 
-private func buildGroups(_ section: NagramSection, arguments: Arguments) -> [NagramLoomGroup] {
+private func buildGroups(_ section: NagramSection, arguments: Arguments, isPremium: Bool) -> [NagramLoomGroup] {
     var result: [NagramLoomGroup] = []
     for (groupIndex, group) in splitGroups(section.rows()).enumerated() {
         var header: String?
@@ -227,10 +227,15 @@ private func buildGroups(_ section: NagramSection, arguments: Arguments) -> [Nag
                 header = text
             case let .footer(text):
                 footer = text
-            case let .toggle(option, _, info, _, enabled):
-                let isEnabled = enabled?() ?? true
-                let desc = info.map { $0 + restartSuffix } ?? (restartSuffix.isEmpty ? nil : nagramString("lng_nagram_restart_required"))
-                items.append(NagramLoomRow(id: option.key, title: row.title ?? "", info: desc, enabled: isEnabled, kind: .toggle(on: option.value, action: {
+            case let .toggle(option, _, info, _, enabled, premiumOnly):
+                let isEnabled = (enabled?() ?? true) && (!premiumOnly || isPremium)
+                let baseInfo = (premiumOnly && !isPremium) ? (info ?? nagramString("lng_nagram_premium_required")) : info
+                let desc = baseInfo.map { $0 + restartSuffix } ?? (restartSuffix.isEmpty ? nil : nagramString("lng_nagram_restart_required"))
+                let isOn = (!premiumOnly || isPremium) && option.value
+                items.append(NagramLoomRow(id: option.key, title: row.title ?? "", info: desc, enabled: isEnabled, kind: .toggle(on: isOn, action: {
+                    if premiumOnly && !arguments.context.isPremium {
+                        return
+                    }
                     option.set(!option.value)
                     arguments.changed(option.flags.contains(.requiresRestart))
                 })))
@@ -316,8 +321,11 @@ public func NagramSettingsController(context: any AccountContextProtocol, sectio
             nagramAskRelaunch(window: window())
         }
     })
-    let signal: Signal<[NagramLoomGroup], NoError> = combineLatest(NagramSettings.shared.revisions, languageSignal) |> map { _, _ in
-        return buildGroups(section, arguments: arguments)
+    let premiumSignal = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.peerId))
+        |> map { $0?.isPremium ?? false }
+        |> distinctUntilChanged
+    let signal: Signal<[NagramLoomGroup], NoError> = combineLatest(NagramSettings.shared.revisions, languageSignal, premiumSignal) |> map { _, _, isPremium in
+        return buildGroups(section, arguments: arguments, isPremium: isPremium)
     }
     let controller = makeNagramSettingsScreen(context: context, title: section.title, groupsSignal: signal)
     getController = { [weak controller] in

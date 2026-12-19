@@ -1,4 +1,5 @@
 import AppKit
+import AlertsUI
 import HiddenChats
 import InlineStickerLayer
 import InputDataUI
@@ -6,6 +7,7 @@ import LocalAnimations
 import LoomCore
 import LoomTelegram
 import LoomUI
+import NagramCore
 import Postbox
 import ShortPeerRow
 import SwiftSignalKit
@@ -75,6 +77,13 @@ public enum Star_ReactionsSource : Equatable {
     func invoke(context: any AccountContextProtocol, count: Int, privacy: TelegramPaidReactionPrivacy, fromRect: NSRect?) {
         switch self {
         case let .message(message):
+            // MARK: NAGRAM
+            if NagramOptions.shouldConfirmStarsReaction(isPremium: context.isPremium) {
+                verifyAlert(for: context.window, information: NagramOptions.confirmStarsReactionText(count: count), successHandler: { _ in
+                    StarsHooks.shared.sendStarsReaction(context, message.id, count, privacy, fromRect)
+                })
+                return
+            }
             StarsHooks.shared.sendStarsReaction(context, message.id, count, privacy, fromRect)
         case let .liveStream(_, _, callback):
             callback.value(count, privacy, fromRect)

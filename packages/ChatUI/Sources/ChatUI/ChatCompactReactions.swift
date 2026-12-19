@@ -1,4 +1,5 @@
 import Cocoa
+import AlertsUI
 import AppAnalytics
 import ChatHistoryModel
 import ChatModeTypes
@@ -57,6 +58,13 @@ enum ChatCompactReactions {
                                    stateOverlayTextColor: stateOverlayTextColor ?? (isList ? presentation.colors.grayText : presentation.chat.grayText(isIncoming, true)),
                                    canSendReactions: permission, sendStars: {
             reactionMessageAction { current in
+                // MARK: NAGRAM
+                if NagramOptions.shouldConfirmStarsReaction(isPremium: context.isPremium) {
+                    verifyAlert(for: context.window, information: NagramOptions.confirmStarsReactionText(count: 1), successHandler: { _ in
+                        context.reactions.sendStarsReaction(current.id, count: 1)
+                    })
+                    return
+                }
                 context.reactions.sendStarsReaction(current.id, count: 1)
             }
         }, openInfo: { peerId in
