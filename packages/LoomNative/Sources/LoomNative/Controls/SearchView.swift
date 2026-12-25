@@ -31,8 +31,11 @@ public class SearchTextField: BaseTextView {
     }
     
     override public func resignFirstResponder() -> Bool {
-        self.delegate?.textDidEndEditing?(Notification(name: NSControl.textDidChangeNotification))
-        return super.resignFirstResponder()
+        let result = super.resignFirstResponder()
+        if result {
+            self.delegate?.textDidEndEditing?(Notification(name: NSControl.textDidChangeNotification))
+        }
+        return result
     }
 
     public override func accessibilityRole() -> NSAccessibility.Role? {

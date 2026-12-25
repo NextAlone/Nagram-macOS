@@ -5645,6 +5645,9 @@ open class ChatController<Context: AccountContextProtocol>: TelegramGenericViewC
         }
         chatInteraction.hideTranslation = { [weak self] in
             guard let self else { return }
+            if !context.isPremium {
+                self.liveTranslate?.disablePaywall()
+            }
             _ = context.engine.messages.togglePeerMessagesTranslationHidden(peerId: self.chatInteraction.peerId, hidden: true).startStandalone()
 
             let peer = self.chatInteraction.peer

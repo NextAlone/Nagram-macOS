@@ -921,6 +921,11 @@ public final class ChatLiveTranslateContext {
             $0.withUpdatedPaywall($0.paywall?.increase() ?? .initialize())
         }).start()
     }
+    public func disablePaywall() -> Void {
+        _ = updateBaseAppSettingsInteractively(accountManager: context.sharedContext.accountManager, {
+            $0.withUpdatedPaywall(($0.paywall ?? .initialize()).flush())
+        }).start()
+    }
 }
 
 extension MessageTextEntityType {
