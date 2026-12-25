@@ -1,4 +1,5 @@
 import Cocoa
+import ChatPermissions
 import TGUIKit
 import SwiftSignalKit
 import TelegramCore
@@ -6,18 +7,22 @@ import Localization
 import Postbox
 import InAppSettings
 import InputView
-import ChatHistoryModel
-import ChatUI
-import ChatListUI
-import MessageUtils
 import TelegramContext
 import TelegramTheme
 import TelegramUtils
 import Strings
-import TelegramMediaUtils
+import FeatureNavigation
+import InputDataUI
 import ChatModeTypes
 import AppAnalytics
 import NagramCore
+
+private func makeThreadReplySubject(peerId: PeerId, threadId: Int64?, isMonoforum: Bool) -> EngineMessageReplySubject? {
+    guard let threadId, !isMonoforum, threadId != Message.newTopicThreadId else {
+        return nil
+    }
+    return EngineMessageReplySubject(messageId: MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: Int32(clamping: threadId)), quote: nil, innerSubject: nil)
+}
 
 public class SharefilterCallbackObject: ShareObject {
     private let callback: (PeerId, Int64?) -> Signal<Never, NoError>
@@ -429,7 +434,7 @@ public class ShareMessageObject: ShareObject, ShareDeliveryProviding {
                 let origin = origin.restricting(peerId: peer.id)
                 let presentation = origin.beginPresentation()
                 defer { presentation.end() }
-                let forward: Signal<[MessageId?], NoError> = Sender.forwardMessages(messageIds: messageIds, context: context, peerId: peerId, replyId: nil, threadId: threadId, silent: FastSettings.isChannelMessagesMuted(peerId) || withoutSound, atDate: date, sendAsPeerId: sendAs, sendPaidMessageStars: sendPaidMessageStars[peerId])
+                let forward: Signal<[MessageId?], NoError> = ShareUIHooks.shared.forwardMessages(messageIds, context, peerId, nil, threadId, FastSettings.isChannelMessagesMuted(peerId) || withoutSound, date, sendAs, sendPaidMessageStars[peerId])
                 var caption: Signal<[MessageId?], NoError>?
                 if let comment = comment, !comment.inputText.isEmpty, peer.canSendMessage() {
                     let parsingUrlType: ParsingType
@@ -445,7 +450,7 @@ public class ShareMessageObject: ShareObject, ShareDeliveryProviding {
                         attributes.append(SendAsMessageAttribute(peerId: sendAs))
                     }
 
-                    caption = Sender.enqueue(message: EnqueueMessage.message(text: comment.inputText, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: makeThreadReplySubject(peerId: peerId, threadId: threadId, isMonoforum: peer.isMonoForum), replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []), context: context, peerId: peerId)
+                    caption = ShareUIHooks.shared.enqueueMessage(EnqueueMessage.message(text: comment.inputText, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: makeThreadReplySubject(peerId: peerId, threadId: threadId, isMonoforum: peer.isMonoForum), replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []), context, peerId)
                 }
                 let commentResult: Signal<ShareDeliveryPart?, NoError>
                 if let caption {
@@ -468,7 +473,7 @@ public class ShareMessageObject: ShareObject, ShareDeliveryProviding {
 
     public override func possibilityPerformTo(_ peer: Peer) -> Bool {
         guard !peer.isSecretChat || !message.attributes.contains(where: { $0 is RichTextMessageAttribute }) else { return false }
-        return message.possibilityForwardTo(peer)
+        return ShareUIHooks.shared.canForwardMessageToPeer(message, peer)
     }
 }
 
@@ -537,7 +542,7 @@ public class ShareStoryObject: ShareObject {
             let threadId = threadIds[peerId] ?? threadId
 
             signals.append(viewSignal |> mapToSignal { (peer, sendAs) in
-                let forward: Signal<[MessageId?], NoError> = Sender.enqueue(media: media, context: context, peerId: peerId, replyId: makeThreadReplySubject(peerId: peerId, threadId: threadId, isMonoforum: peer.isMonoForum), threadId: threadId, silent: withoutSound, atDate: date)
+                let forward: Signal<[MessageId?], NoError> = ShareUIHooks.shared.enqueueMedia(media, context, peerId, makeThreadReplySubject(peerId: peerId, threadId: threadId, isMonoforum: peer.isMonoForum), threadId, withoutSound, date)
                 var caption: Signal<[MessageId?], NoError>?
                 if let comment = comment, !comment.inputText.isEmpty, peer.canSendMessage() {
                     let parsingUrlType: ParsingType
@@ -558,7 +563,7 @@ public class ShareStoryObject: ShareObject {
                     if let date = date {
                         attributes.append(OutgoingScheduleInfoMessageAttribute(scheduleTime: Int32(date.timeIntervalSince1970), repeatPeriod: nil))
                     }
-                    caption = Sender.enqueue(message: EnqueueMessage.message(text: comment.inputText, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: makeThreadReplySubject(peerId: peerId, threadId: threadId, isMonoforum: peer.isMonoForum), replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []), context: context, peerId: peerId)
+                    caption = ShareUIHooks.shared.enqueueMessage(EnqueueMessage.message(text: comment.inputText, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: makeThreadReplySubject(peerId: peerId, threadId: threadId, isMonoforum: peer.isMonoForum), replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []), context, peerId)
                 }
                 if let caption = caption {
                     return caption |> then(forward)
@@ -589,6 +594,7 @@ public class ShareStoryObject: ShareObject {
 public final class ReplyForwardMessageObject: ShareObject {
     private let subject: EngineMessageReplySubject
     private let message: Message
+    public var resetCurrent: (() -> Void)?
     public init(_ context: any AccountContextProtocol, message: Message, subject: EngineMessageReplySubject) {
         self.subject = subject
         self.message = message
@@ -640,32 +646,23 @@ public final class ReplyForwardMessageObject: ShareObject {
 
                     let navigation = self.context.bindings.rootNavigation()
                     if let peer = peer {
-                        if threadId == nil, let controller = navigation.controller as? ChatInterfaceController, controller.chatInteraction.chatLocation == .peer(peerId) {
-                            controller.chatInteraction.update({ current in
-                                current.withoutSelectionState().updatedInterfaceState {
-                                    $0.withUpdatedReplyMessageId(subject)
-                                }
-                            })
+                        if threadId == nil, ShareUIHooks.shared.tryApplyReplyInCurrentChat(navigation, peerId, subject) {
                         } else {
                             let initialAction: ChatInitialAction = .reply(subject, behavior: .automatic)
 
+                            self.resetCurrent?()
+
                             if let threadId = threadId {
-                                return ForumUI.openTopic(threadId, peerId: peerId, context: context, animated: true, addition: true, initialAction: initialAction, isMonoforum: peer.isMonoForum) |> filter { $0 }
+                                return ShareUIHooks.shared.openForumTopic(threadId, peerId, context, initialAction, peer.isMonoForum, nil) |> filter { $0 }
                                 |> take(1)
                                 |> ignoreValues
                                 |> castError(String.self)
                             }
 
-                            (navigation.controller as? ChatInterfaceController)?.chatInteraction.update({ $0.withoutSelectionState() })
+                            ShareUIHooks.shared.clearChatSelection(navigation)
 
-                            var existed = false
-                            navigation.enumerateControllers { controller, _ in
-                                if let controller = controller as? ChatInterfaceController, controller.chatInteraction.peerId == peerId {
-                                    existed = true
-                                }
-                                return existed
-                            }
-                            let authorization: Signal<Bool, NoError> = existed ? .single(true) : confirmLockdownChatSignal(context: context, peerId: peerId, scope: .extended)
+                            let existed = ShareUIHooks.shared.hasChatController(navigation, peerId)
+                            let authorization: Signal<Bool, NoError> = existed ? .single(true) : (AppActions.perform(.featureConfirmLockdownChatExtendedSignal, context, peerId) ?? .single(false))
                             return authorization
                             |> castError(String.self)
                             |> mapToSignal { confirmed -> Signal<Never, String> in
@@ -783,7 +780,7 @@ public final class ForwardMessagesObject: ShareObject {
             observedResult?(.restricted)
             return .complete()
         }
-        if peerIds.count == 1 {
+        if peerIds.count == 1 && !sendsDirectly {
             let context = self.context
             let album = self.album
             let messageIds = self.messageIds
@@ -839,7 +836,7 @@ public final class ForwardMessagesObject: ShareObject {
 
                     if let peer = peer, peer.isChannel {
                         for message in messages {
-                            if message.isPublicPoll {
+                            if (message.media.first as? TelegramMediaPoll)?.publicity == .public {
                                 observedResult?(.restricted)
                                 return .fail(L.poll.forwardError)
                             }
@@ -860,19 +857,17 @@ public final class ForwardMessagesObject: ShareObject {
                                 }
                                 let attributes: [MessageAttribute] = [TextEntitiesMessageAttribute(entities: comment.messageTextEntities(parsingUrlType))]
                                 expectedCommentCount = 1
-                                commentResult = Sender.enqueue(message: EnqueueMessage.message(text: comment.inputText, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []), context: context, peerId: peerId)
+                                commentResult = ShareUIHooks.shared.enqueueMessage(EnqueueMessage.message(text: comment.inputText, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []), context, peerId)
                             } else {
                                 expectedCommentCount = 0
                                 commentResult = .single([])
                             }
                             // MARK: NAGRAM
-                            let forwardResult = Sender.forwardMessages(messageIds: messageIds, context: context, peerId: context.account.peerId, replyId: nil, threadId: threadId, hideNames: nagramHideNames)
+                            let forwardResult = ShareUIHooks.shared.forwardMessages(messageIds, context, context.account.peerId, nil, threadId, nagramHideNames, false, nil, nil, nil)
                             let accepted = combineLatest(shareFirstResult(commentResult |> map(Optional.some), or: nil), shareFirstResult(forwardResult |> map(Optional.some), or: nil))
                             |> take(1)
                             |> deliverOnMainQueue
-                            if let controller = context.bindings.rootNavigation().controller as? ChatInterfaceController {
-                                controller.chatInteraction.update({ $0.withoutSelectionState() })
-                            }
+                            ShareUIHooks.shared.clearChatSelection(context.bindings.rootNavigation())
                             return origin.preservingPresentation(accepted)
                             |> map { commentIds, forwardedIds in
                                 let delivery = ShareRecipientDelivery(peerId: peerId, comment: expectedCommentCount == 0 ? nil : ShareDeliveryPart(expectedCount: expectedCommentCount, result: commentIds), content: ShareDeliveryPart(expectedCount: messageIds.count, result: forwardedIds))
@@ -895,36 +890,24 @@ public final class ForwardMessagesObject: ShareObject {
                         } else if let peer = peer, !peer.isCommunity {
                             let comment = peer.canSendMessage() ? comment : nil
 
-                            if threadId == nil, let controller = navigation.controller as? ChatInterfaceController, controller.chatInteraction.chatLocation == .peer(peerId), controller.chatInteraction.mode == .history {
-                                controller.inheritAnalyticsContext(origin)
-                                controller.chatInteraction.update({ current in
-                                    current.withoutSelectionState().updatedInterfaceState {
-                                        // MARK: NAGRAM
-                                        $0.withUpdatedForwardMessageIds(messageIds).withUpdatedInputState(comment ?? current.effectiveInput).withUpdatedHideSendersName(nagramHideNames || $0.hideSendersName, saveTempValue: false)
-                                    }
-                                })
+                            // MARK: NAGRAM
+                            if threadId == nil, ShareUIHooks.shared.tryApplyForwardInCurrentChat(navigation, peerId, messageIds, comment, nagramHideNames, origin) {
                                 observedResult?(.draftPrepared)
                             } else {
                                 let initialAction: ChatInitialAction = .forward(messageIds: messageIds, text: comment, behavior: .automatic)
 
                                 if let threadId = threadId {
-                                    return ForumUI.openTopic(threadId, peerId: peerId, context: context, animated: true, addition: true, initialAction: initialAction, isMonoforum: peer.isMonoForum, analyticsContext: origin) |> filter { $0 }
+                                    return ShareUIHooks.shared.openForumTopic(threadId, peerId, context, initialAction, peer.isMonoForum, origin) |> filter { $0 }
                                     |> take(1)
                                     |> beforeNext { _ in observedResult?(.destinationReady) }
                                     |> ignoreValues
                                     |> castError(String.self)
                                 }
 
-                                (navigation.controller as? ChatInterfaceController)?.chatInteraction.update({ $0.withoutSelectionState() })
+                                ShareUIHooks.shared.clearChatSelection(navigation)
 
-                                var existed = false
-                                navigation.enumerateControllers { controller, _ in
-                                    if let controller = controller as? ChatInterfaceController, controller.chatInteraction.peerId == peerId {
-                                        existed = true
-                                    }
-                                    return existed
-                                }
-                                let authorization: Signal<Bool, NoError> = existed ? .single(true) : confirmLockdownChatSignal(context: context, peerId: peerId, scope: .extended)
+                                let existed = ShareUIHooks.shared.hasChatController(navigation, peerId)
+                                let authorization: Signal<Bool, NoError> = existed ? .single(true) : (AppActions.perform(.featureConfirmLockdownChatExtendedSignal, context, peerId) ?? .single(false))
                                 return authorization
                                 |> castError(String.self)
                                 |> mapToSignal { confirmed -> Signal<Never, String> in
@@ -939,7 +922,7 @@ public final class ForwardMessagesObject: ShareObject {
                                         : AppActions.perform(.shareMakeChatAdditionController, context, (.peer(peerId), initialAction)) else {
                                         return .complete()
                                     }
-                                    newone.inheritAnalyticsContext(origin)
+                                    ShareUIHooks.shared.inheritChatAnalyticsContext(newone, origin)
                                     navigation.push(newone)
 
                                     return origin.preservingPresentation(newone.ready.get() |> filter { $0 } |> take(1) |> beforeNext { _ in observedResult?(.destinationReady) } |> ignoreValues |> castError(String.self))
@@ -947,20 +930,15 @@ public final class ForwardMessagesObject: ShareObject {
                             }
                         }
                     } else {
-                        if let controller = navigation.controller as? ChatInterfaceController {
-                            controller.inheritAnalyticsContext(origin)
-                            // MARK: NAGRAM
-                            controller.chatInteraction.update({ $0.withoutSelectionState().updatedInterfaceState({ $0.withUpdatedForwardMessageIds(messageIds).withUpdatedHideSendersName(nagramHideNames || $0.hideSendersName, saveTempValue: false) }) })
-                        }
+                        // MARK: NAGRAM
+                        _ = ShareUIHooks.shared.tryApplyForwardInCurrentChat(navigation, nil, messageIds, nil, nagramHideNames, origin)
                     }
                     return .complete()
                 }
         } else {
             let navigation = self.context.bindings.rootNavigation()
 
-            if let controller = navigation.controller as? ChatInterfaceController {
-                controller.chatInteraction.update({ $0.withoutSelectionState() })
-            }
+            ShareUIHooks.shared.clearChatSelection(navigation)
 
             let context = self.context
             let messageIds = self.messageIds
@@ -989,7 +967,7 @@ public final class ForwardMessagesObject: ShareObject {
                     let presentation = origin.beginPresentation()
                     defer { presentation.end() }
                     // MARK: NAGRAM
-                    let forward: Signal<[MessageId?], NoError> = Sender.forwardMessages(messageIds: messageIds, context: context, peerId: peerId, replyId: nil, threadId: threadId, hideNames: nagramHideNames, silent: FastSettings.isChannelMessagesMuted(peerId) || withoutSound, atDate: date, sendAsPeerId: sendAs, sendPaidMessageStars: sendPaidMessageStars[peerId])
+                    let forward: Signal<[MessageId?], NoError> = ShareUIHooks.shared.forwardMessages(messageIds, context, peerId, nil, threadId, nagramHideNames, FastSettings.isChannelMessagesMuted(peerId) || withoutSound, date, sendAs, sendPaidMessageStars[peerId])
                     var caption: Signal<[MessageId?], NoError>?
                     if let comment = comment, !comment.inputText.isEmpty, peer.canSendMessage() {
                         let parsingUrlType: ParsingType
@@ -1005,7 +983,7 @@ public final class ForwardMessagesObject: ShareObject {
                             attributes.append(SendAsMessageAttribute(peerId: sendAs))
                         }
 
-                        caption = Sender.enqueue(message: EnqueueMessage.message(text: comment.inputText, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: makeThreadReplySubject(peerId: peerId, threadId: threadId, isMonoforum: peer.isMonoForum), replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []), context: context, peerId: peerId)
+                        caption = ShareUIHooks.shared.enqueueMessage(EnqueueMessage.message(text: comment.inputText, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: makeThreadReplySubject(peerId: peerId, threadId: threadId, isMonoforum: peer.isMonoForum), replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []), context, peerId)
                     }
                     if let caption = caption {
                         return origin.preservingPresentation(caption |> then(forward))
@@ -1018,6 +996,10 @@ public final class ForwardMessagesObject: ShareObject {
             |> castError(String.self)
             |> ignoreValues
         }
+    }
+
+    var sendsDirectly: Bool {
+        return scheduleDate != nil || withoutSound
     }
 
     public override var searchPlaceholderKey: String {

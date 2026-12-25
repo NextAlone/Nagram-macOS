@@ -4,10 +4,8 @@ import TelegramCore
 import Postbox
 import SwiftSignalKit
 import InAppSettings
-import Localization
 import TelegramContext
 import TelegramTheme
-import StoriesUI
 import HiddenChats
 import NagramCore
 
@@ -86,12 +84,5 @@ public final class ChatListRevealItem {
         return filterPeersAreMuted |> map { [weak self] allMuted in
             return self?._menuItems?(item, unreadCount, allMuted) ?? []
         }
-    }
-
-    static func accessibilityTabTitle(_ title: String, unreadCount: Int?) -> String {
-        if let count = unreadCount, count > 0 {
-            return title + ", " + L.voiceOver.chatUnreadMessages(count)
-        }
-        return title
     }
 }

@@ -4,10 +4,8 @@ import Localization
 enum L {
     enum chat {
         static var contextTranslate: String { Localization.translate(key: "Chat.Context.Translate", hash: 0x92283b89b58c2fee) }
+        static func searchCount(_ p1: Int, _ p2: Int) -> String { Localization.translate(key: "Chat.SearchCount", hash: 0x6e3fddac3863ea42, [p1, p2]) }
         static var translateShowOriginal: String { Localization.translate(key: "Chat.Translate.ShowOriginal", hash: 0xf07a717ceb64f12b) }
-        static var unsupportedBlockInfo: String { Localization.translate(key: "Chat.Unsupported.BlockInfo", hash: 0x64663ef40761b31e) }
-        static var unsupportedBlockTitle: String { Localization.translate(key: "Chat.Unsupported.BlockTitle", hash: 0x2d72d28dcd23d9f4) }
-        static var unsupportedUpdate: String { Localization.translate(key: "Chat.Unsupported.Update", hash: 0x12b5c985e0d3a88f) }
     }
 
     enum inApp {
@@ -24,6 +22,15 @@ enum L {
         static var blockedWebEmbeds: String { Localization.translate(key: "Lockdown.Blocked.WebEmbeds", hash: 0xc61b92cf979d5fed) }
     }
 
+    enum pageFind {
+        static var noResults: String { Localization.translate(key: "PageFind.NoResults", hash: 0x28dd1b15f77c2be6) }
+        static var unavailable: String { Localization.translate(key: "PageFind.Unavailable", hash: 0xbe849a2d83f473cc) }
+    }
+
+    enum searchField {
+        static var search: String { Localization.translate(key: "SearchField.Search", hash: 0x558e93b602a1505a) }
+    }
+
     enum unscoped {
         static var unknownError: String { Localization.translate(key: "UnknownError", hash: 0xd3270e8817544a96) }
     }
@@ -31,6 +38,7 @@ enum L {
     enum voiceOver {
         static var commonBack: String { Localization.translate(key: "VoiceOver.Common.Back", hash: 0x7a0a692aacf27b5f) }
         static var commonCancelDownload: String { Localization.translate(key: "VoiceOver.Common.CancelDownload", hash: 0xd72b7328e2066b58) }
+        static var commonClose: String { Localization.translate(key: "VoiceOver.Common.Close", hash: 0x1d6595888f81ea45) }
         static var commonDownload: String { Localization.translate(key: "VoiceOver.Common.Download", hash: 0x5f68edcf508bd044) }
         static var commonLocation: String { Localization.translate(key: "VoiceOver.Common.Location", hash: 0xac6aef8d5fba7039) }
         static var commonNext: String { Localization.translate(key: "VoiceOver.Common.Next", hash: 0x8cf8e5905ed1a643) }

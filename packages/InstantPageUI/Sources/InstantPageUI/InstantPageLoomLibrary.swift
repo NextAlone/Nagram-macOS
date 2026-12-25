@@ -11,17 +11,17 @@ import LoomCore
 import LoomTelegram
 import LockdownMode
 import LoomUI
-import MessageTextUtils
 import Postbox
 import RangeSet
 import SwiftSignalKit
 import TelegramContext
 import TelegramCore
-import TelegramMedia
-import TelegramMediaUtils
+import TelegramMediaImages
+import MediaFetchPolicy
 import TelegramTheme
 import TelegramUtils
 import TGUIKit
+import InstantPageRendering
 
 public final class InstantPageArticle {
     public enum Direction {
@@ -138,6 +138,16 @@ public final class InstantPageArticle {
 }
 
 enum InstantPageLoomLibrary {
+    static let findProjection = LoomTextFindProjection(localize: { key, args in
+        translate(key: key, args.map { value -> CVarArg in
+            if let number = value.asInt { return number }
+            return value.text
+        })
+    }, evaluate: { name, args in
+        guard name == "instantPage.containsRTL" else { return nil }
+        return .bool(InstantPageDocumentBuilder.containsRTL(args.first?.asString ?? ""))
+    })
+
     struct Built {
         let state: [String: Value]
         let libraries: LoomLibraries
@@ -412,7 +422,7 @@ final class InstantPageSession {
     let message: String?
     weak var article: InstantPageArticle?
     weak var screen: LoomScreenController?
-    private weak var loomView: LoomView?
+    private(set) weak var loomView: LoomView?
     private var scrollObserverId: Int?
 
     private(set) var webPage: TelegramMediaWebpage {
@@ -2360,8 +2370,8 @@ final class InstantPageDocumentBuilder {
                     walk(inner, style: style)
                 }
             case let .image(id, _):
-                if let formula = mediaMap[id] as? InstantPageFormulaMedia {
-                    walk(.plain(formula.latex), style: style)
+                if let latex = instantPageFormulaLatex(in: mediaMap[id]) {
+                    walk(.plain(latex), style: style)
                 }
             case let .formula(latex):
                 walk(.plain(latex), style: style)
