@@ -2709,7 +2709,7 @@ open class PeersListController<Context: AccountContextProtocol>: TelegramGeneric
             }
             switch shortcut {
             case .saved:
-                ChatUIHooks.shared.navigateToChat(context.bindings.rootNavigation(), context, .peer(context.peerId))
+                AppActions.perform(.chatNavigateToChatWithFocus, context, (context.bindings.rootNavigation(), .peer(context.peerId), nil, nil))
             case .archive:
                 self.navigationController?.push(ChatListController(self.context, modal: false, mode: .folder(.archive)))
             }
