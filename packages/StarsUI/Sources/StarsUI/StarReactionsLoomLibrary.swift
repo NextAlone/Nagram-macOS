@@ -1,5 +1,5 @@
 import AppKit
-import AlertsUI
+import ModalAlerts
 import IdentifiedEquatable
 import InlineStickerLayer
 import HiddenChatHooks
