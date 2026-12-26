@@ -434,7 +434,7 @@ public class ShareMessageObject: ShareObject, ShareDeliveryProviding {
                 let origin = origin.restricting(peerId: peer.id)
                 let presentation = origin.beginPresentation()
                 defer { presentation.end() }
-                let forward: Signal<[MessageId?], NoError> = ShareUIHooks.shared.forwardMessages(messageIds, context, peerId, nil, threadId, FastSettings.isChannelMessagesMuted(peerId) || withoutSound, date, sendAs, sendPaidMessageStars[peerId])
+                let forward: Signal<[MessageId?], NoError> = ShareUIHooks.shared.forwardMessages(messageIds, context, peerId, nil, threadId, false, FastSettings.isChannelMessagesMuted(peerId) || withoutSound, date, sendAs, sendPaidMessageStars[peerId])
                 var caption: Signal<[MessageId?], NoError>?
                 if let comment = comment, !comment.inputText.isEmpty, peer.canSendMessage() {
                     let parsingUrlType: ParsingType
