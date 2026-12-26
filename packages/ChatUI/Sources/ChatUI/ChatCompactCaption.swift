@@ -148,7 +148,6 @@ enum ChatCompactCaption {
             if layout != nil || rich.hasExpandableQuote || !fallbackPlain { return layout }
         }
         return ChatCompactTextLayout.body(caption, maxWidth: width, decorations: decorations).map { .host($0) }
->>>>>>> conflict 1 of 1 ends
     }
 
     static func string(_ message: Message, entry: ChatHistoryEntry, interaction: ChatInteraction, presentation: TelegramPresentationTheme,
