@@ -153,14 +153,14 @@ final class GalleryControlsLoomLibrary {
         switch entry {
         case let .instantMedia(media, _):
             return .record(["kind": .string("instantMedia"), "media": mediaFacts(media.media)])
-        case let .message(entry):
-            let message = entry.message
+        case let .message(historyEntry):
+            let message = historyEntry.message
             let ad = message?.adAttribute != nil
             return .record([
                 "kind": .string("message"),
                 "ad": .bool(ad),
                 "secret": .bool(message?.containsSecretMedia == true),
-                "copyProtected": .bool(message?.isCopyProtected() == true),
+                "copyProtected": .bool(entry.isProtected),
                 "media": ad ? .null : mediaFacts(message?.anyMedia, messageDetails: true),
             ])
         case let .photo(_, _, photo, _, _, _, _, _, _):

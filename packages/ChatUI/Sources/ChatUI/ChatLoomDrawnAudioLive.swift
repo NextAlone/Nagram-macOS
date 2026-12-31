@@ -887,7 +887,7 @@ final class ChatLoomDrawnAudioLive: NSObject, APDelegate {
             guard let id = UInt32(parts[1]), let entry = entry(stableId: id),
                   let parameters = entry.parameters as? ChatFileLayoutParameters else { return nil }
             return ChatLoomModelPreview(context: context, message: entry.message, file: entry.file, presentation: parameters.presentation,
-                                        restricted: parameters.isCopyProtected || entry.message.containsSecretMedia || entry.message.isCopyProtected(),
+                                        restricted: parameters.isCopyProtected || entry.message.containsSecretMedia || entry.message.isCopyProtected(cachedData: nil),
                                         fetch: { [weak self, weak entry] in if let self, let entry { self.fetch(entry, userInitiated: true) } },
                                         fallback: { [weak self, weak entry] in if let self, let entry { self.openFile(entry) } })
         default:

@@ -3,6 +3,7 @@
 "lng_nagram_restart_now" = "Restart";
 "lng_nagram_text_save" = "Save";
 "lng_nagram_profile_info" = "Profile";
+"lng_nagram_force_copy_about" = "Allows copying and saving content received on this device. Protected chats and their media can also appear in screenshots, recordings and screen shares. Telegram still restricts forwarding. Repeat and Forward send a copy without attribution. Secret chats, self-destructing media and paid media stay protected.";
 "lng_nagram_stickers_and_emoji" = "Stickers and emoji";
 "lng_nagram_playback" = "Playback";
 "lng_nagram_settings_link_unsupported" = "This Nagram settings link is not supported on macOS.";

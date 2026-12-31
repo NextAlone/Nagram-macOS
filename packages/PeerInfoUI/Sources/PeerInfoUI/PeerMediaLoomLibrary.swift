@@ -10,6 +10,7 @@ import LoomCore
 import LoomTelegram
 import LoomUI
 import MessageUtils
+import NagramCore
 import Postbox
 import SwiftSignalKit
 import TGUIKit
@@ -280,7 +281,7 @@ final class PeerMediaLoomLibrary<Context: AccountContextProtocol> {
         let peerId = self.peerId
         let firstPeerView = ValuePromise<Bool>(ignoreRepeated: true)
         let peerViews = isProfileIntended ? context.account.viewTracker.peerView(peerId) : context.account.postbox.peerView(id: peerId)
-        peerDisposable.set((peerViews |> deliverOnMainQueue).start(next: { [weak self] view in
+        peerDisposable.set((combineLatest(peerViews, NagramOptions.forceCopy.signal) |> deliverOnMainQueue).start(next: { [weak self] view, _ in
             guard let self else { return }
             let peer = peerViewMainPeer(view)
             self.peer = peer

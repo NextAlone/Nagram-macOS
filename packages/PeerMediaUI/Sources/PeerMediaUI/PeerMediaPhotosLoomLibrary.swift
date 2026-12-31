@@ -9,6 +9,7 @@ import InlineMediaGrid
 import InputDataUI
 import Localization
 import MessageUtils
+import NagramCore
 import TelegramContext
 import VideoPreload
 import TelegramMediaImages
@@ -97,7 +98,7 @@ enum PeerMediaPhotosLoomLibrary {
             chatInteraction.focusMessageId(message.id, state: .center(id: 0, innerId: nil, animated: false, focus: .init(focus: true), inset: 0))
         }
         libraries.implementAction("peerMediaPhotos.save") { args, _ in
-            guard let message = history.message(args.first?.text) else { return }
+            guard let message = history.message(args.first?.text), !message.isCopyProtected(cachedData: chatInteraction.presentation.cachedData) else { return }
             save(message, quality: args.dropFirst().first?.asInt, context: context)
         }
         libraries.implementAction("peerMediaPhotos.delete") { args, _ in
@@ -295,6 +296,11 @@ final class PeerMediaPhotosHistory {
         let disposables = DisposableSet()
         var previous = chatInteraction.presentation
         cachedData = previous.cachedData
+        disposables.add((NagramOptions.forceCopy.signal |> deliverOnMainQueue).start(next: { [weak self] _ in
+            guard let self else { return }
+            self.cache.removeAll()
+            if self.received { self.publish() }
+        }))
         disposables.add((chatInteraction.presentationUpdates |> deliverOnMainQueue).start(next: { [weak self] value in
             guard let self else { return }
             let selectionChanged = value.isSelecting != previous.isSelecting || value.selectionState?.selectedIds != previous.selectionState?.selectedIds
@@ -602,7 +608,7 @@ final class PeerMediaPhotosHistory {
         let image = layout.imageMedia?.media
         let dimensions = image.flatMap { largestImageRepresentation($0.representations)?.dimensions }
         let date = PeerMediaPhotosHistory.dateFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(message.timestamp)))
-        let isCopyProtected = message.isCopyProtected() || message.peers[message.id.peerId]?.isCopyProtected(cachedData: cachedData) == true
+        let isCopyProtected = message.isCopyProtected(cachedData: cachedData)
         let sensitive = message.isSensitiveContent(platform: "ios", contentSettings: context.contentSettings)
         let gif = file?.isAnimated == true && file?.isVideo == true
         let obscured = layout.isSpoiler

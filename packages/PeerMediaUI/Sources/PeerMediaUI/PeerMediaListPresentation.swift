@@ -7,6 +7,7 @@ import InputDataUI
 import LoomCore
 import LoomUI
 import MessageUtils
+import NagramCore
 import Postbox
 import SwiftSignalKit
 import TGUIKit
@@ -33,6 +34,7 @@ final class PeerMediaListPresentation {
     private var lastProfile: PeerMediaProfileColors?
     private var lastPeer: Peer?
     private var lastCachedData: CachedPeerData?
+    private var lastForceCopy = NagramOptions.forceCopy.value
     private var rowsRevision = 0
     private var rowCache: [String: CachedRow] = [:]
     private var musicPlaceholder: CGImage?
@@ -80,8 +82,10 @@ final class PeerMediaListPresentation {
         }
         let peer = interface.presentation.peer
         let cachedData = interface.presentation.cachedData
-        if !samePeer(lastPeer, peer) || !sameCachedData(lastCachedData, cachedData) {
+        let forceCopy = NagramOptions.forceCopy.value
+        if lastForceCopy != forceCopy || !samePeer(lastPeer, peer) || !sameCachedData(lastCachedData, cachedData) {
             rowsRevision += 1
+            lastForceCopy = forceCopy
             lastPeer = peer
             lastCachedData = cachedData
         }
@@ -185,7 +189,7 @@ final class PeerMediaListPresentation {
     }
 
     func copyProtected(_ message: Message, interface: any PeerMediaChatInteraction) -> Bool {
-        message.isCopyProtected() || message.peers[message.id.peerId]?.isCopyProtected(cachedData: interface.presentation.cachedData) == true
+        message.isCopyProtected(cachedData: interface.presentation.cachedData)
     }
 
     private func row(_ message: Message, id: String, status: MediaResourceStatus?, complete: Bool, hasVideo: Bool, border: Bool, interface: any PeerMediaChatInteraction, theme: TelegramPresentationTheme, profile: PeerMediaProfileColors?) -> [String: Value] {

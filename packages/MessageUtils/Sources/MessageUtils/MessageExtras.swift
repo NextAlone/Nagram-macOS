@@ -10,10 +10,8 @@ public func messageForForwarding(_ message: Message) -> Message {
 public extension Message {
     // MARK: NAGRAM
     func isCopyProtected(cachedData: CachedPeerData?) -> Bool {
-        if NagramOptions.forceCopy.value {
-            return false
-        }
-        return isServerCopyProtected(cachedData: cachedData)
+        guard isServerCopyProtected(cachedData: cachedData) else { return false }
+        return !NagramOptions.forceCopy.value || id.peerId.isSecretChat || containsSecretMedia || paidContent != nil
     }
 
     func isServerCopyProtected(cachedData: CachedPeerData?) -> Bool {

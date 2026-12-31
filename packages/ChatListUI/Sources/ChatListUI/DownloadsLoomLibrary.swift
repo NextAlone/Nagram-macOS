@@ -12,6 +12,7 @@ import TelegramMediaImages
 import MediaFetchPolicy
 import MediaFileSaving
 import MessageUtils
+import NagramCore
 import HiddenChats
 import ChatHistoryModel
 import ChatModeTypes
@@ -114,15 +115,17 @@ public enum DownloadsLoomLibrary {
                 update(record(state, permissions: permissions))
                 _ = context.engine.markRecentDownloadsSeen().start()
             })
-            let fontDisposable = (appearanceSignal |> deliverOnMainQueue).start(next: { appearance in
-                let height = TextSystem.singleLineHeight(for: appearance.presentation.fonts.normal(12.5))
-                guard state.fileCaptionHeight != height else { return }
+            let captionHeight = appearanceSignal
+            |> deliverOnMainQueue
+            |> map { TextSystem.singleLineHeight(for: $0.presentation.fonts.normal(12.5)) }
+            |> distinctUntilChanged
+            let appearanceDisposable = (combineLatest(captionHeight, NagramOptions.forceCopy.signal) |> deliverOnMainQueue).start(next: { height, _ in
                 state.fileCaptionHeight = height
                 if state.isReady { update(record(state, permissions: permissions)) }
             })
             return {
                 disposable.dispose()
-                fontDisposable.dispose()
+                appearanceDisposable.dispose()
             }
         }
         libraries.implementAction("downloads.control") { args, call in
@@ -130,11 +133,11 @@ public enum DownloadsLoomLibrary {
             control(item, state: state, context: context, call: call)
         }
         libraries.implementAction("downloads.finder") { args, _ in
-            guard let item = args.first.flatMap({ state.item($0.text) }) else { return }
+            guard let item = args.first.flatMap({ state.item($0.text) }), !item.message.isCopyProtected(cachedData: nil) else { return }
             showInFinder(item.file, account: context.account)
         }
         libraries.implementAction("downloads.save") { args, _ in
-            guard let item = args.first.flatMap({ state.item($0.text) }) else { return }
+            guard let item = args.first.flatMap({ state.item($0.text) }), !item.message.isCopyProtected(cachedData: nil) else { return }
             saveAs(item.file, context: context, message: item.message)
         }
         libraries.implementAction("downloads.forward") { args, _ in
@@ -220,7 +223,7 @@ public enum DownloadsLoomLibrary {
             progress = Double(value)
         case nil: statusName = ""
         }
-        let isCopyProtected = message.isCopyProtected() || message.peers[message.id.peerId]?.isCopyProtected(cachedData: nil) == true
+        let isCopyProtected = message.isCopyProtected(cachedData: nil)
         return .record([
             "id": .string(item.id),
             "fileName": file.fileName.map(Value.string) ?? .null,

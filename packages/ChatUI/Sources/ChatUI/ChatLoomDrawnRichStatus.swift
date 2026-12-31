@@ -6,6 +6,7 @@ import FetchManager
 import Localization
 import LoomCore
 import LoomUI
+import MessageUtils
 import Postbox
 import SwiftSignalKit
 import TelegramContext
@@ -729,7 +730,7 @@ enum ChatLoomDrawnRichMediaStatus {
 
     static func modelControl(file: TelegramMediaFile, message: Message, parameters: ChatMediaLayoutParameters?, context: any AccountContextProtocol) -> LoomNativeControl? {
         let presentation = parameters?.presentation ?? .Empty
-        let restricted = (parameters as? ChatFileLayoutParameters)?.isCopyProtected == true || message.containsSecretMedia || message.isCopyProtected()
+        let restricted = (parameters as? ChatFileLayoutParameters)?.isCopyProtected == true || message.containsSecretMedia || message.isCopyProtected(cachedData: nil)
         let fetch = ChatLoomDrawnRichFetch()
         return ChatLoomModelPreview(context: context, message: message, file: file, presentation: presentation, restricted: restricted, fetch: {
             fetch.disposable.set(messageMediaFileInteractiveFetched(context: context, messageId: message.id, messageReference: .init(message), file: file, userInitiated: true).start())

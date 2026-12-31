@@ -11,6 +11,7 @@ import LoomCore
 import LoomTelegram
 import LoomUI
 import MessageUtils
+import NagramCore
 import Postbox
 import SwiftSignalKit
 import TGUIKit
@@ -160,6 +161,7 @@ private final class PeerMediaListSource {
             })
         let selection: Signal<(Bool, Set<MessageId>?), NoError> = selectionDistinct |> deliverOnMainQueue
         disposables.add(selection.start(next: { [weak self] _ in self?.schedulePublish() }))
+        disposables.add((NagramOptions.forceCopy.signal |> deliverOnMainQueue).start(next: { [weak self] _ in self?.schedulePublish() }))
         let themeSignal: Signal<(Appearance, PeerMediaProfileColors?), NoError> = combineLatest(appearanceSignal, profileTheme) |> deliverOnMainQueue
         disposables.add(themeSignal.start(next: { [weak self] appearance, profile in
             guard let self else { return }

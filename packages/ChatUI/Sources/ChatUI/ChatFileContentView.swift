@@ -221,7 +221,7 @@ public class ChatFileContentView: ChatMediaContentView {
             return
         }
         let parameters = self.parameters as? ChatFileLayoutParameters
-        let restricted = parameters?.isCopyProtected == true || parent?.containsSecretMedia == true || parent?.isCopyProtected() == true
+        let restricted = parameters?.isCopyProtected == true || parent?.containsSecretMedia == true || parent?.isCopyProtected(cachedData: nil) == true
         let account = context.account
         hooks.open(ChatModelPreviewOpenRequest(window: context.window, path: path, fileName: file.fileName, mimeType: file.mimeType, fileSize: file.elapsedSize, canOpenExternally: !restricted, showInFinder: restricted ? nil : {
             showInFinder(file, account: account)

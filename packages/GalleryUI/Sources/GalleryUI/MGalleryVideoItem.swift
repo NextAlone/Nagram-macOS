@@ -29,6 +29,11 @@ public class MGalleryVideoItem: MGalleryItem {
     public var startTime: TimeInterval = 0
     private let controller: SVideoController
     private let playbackRetention = GalleryPlaybackRetention()
+
+    func updateCaptureProtection() {
+        controller.isProtected = entry.isProtected
+    }
+
     public var playerState: Signal<AVPlayerState, NoError> {
         _ = controller.genericView
         return controller.status |> map { value in

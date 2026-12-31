@@ -357,11 +357,10 @@ public class ChatMediaContentView: Control, NSDraggingSource, NSPasteboardItemDa
             inDragging = false
             dragpath = nil
             mouseDownPoint = convert(event.locationInWindow, from: nil)
-            acceptDragging = draggingAbility(event) && parent != nil && !parent!.containsSecretMedia && !parent!.isCopyProtected()
-            
-            if let parent = parent, parent.id.peerId.namespace == Namespaces.Peer.SecretChat {
-                acceptDragging = false
-            }
+            acceptDragging = draggingAbility(event)
+                && parent?.id.peerId.isSecretChat == false
+                && parent?.containsSecretMedia == false
+                && parent?.isCopyProtected(cachedData: nil) == false
             if hasHandlers {
                 super.mouseDown(with: event)
             }

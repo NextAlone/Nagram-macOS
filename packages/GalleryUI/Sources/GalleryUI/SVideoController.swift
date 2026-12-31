@@ -196,7 +196,11 @@ public class SVideoController: GenericViewController<SVideoView>, PictureInPictu
     private var scrubbingFrames = false
     private var scrubbingFrameDisposable: Disposable?
     private var frameStepDisposable: Disposable?
-    private let isProtected: Bool
+    var isProtected: Bool {
+        didSet {
+            (mediaPlayer as? ChunkedNativeMediaPlayer)?.setPreventsCapture(isProtected)
+        }
+    }
     private let isControlsLimited: Bool
     private let message: Message?
     

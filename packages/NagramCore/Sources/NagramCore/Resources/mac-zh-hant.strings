@@ -2,6 +2,7 @@
 "lng_nagram_restart_now" = "重新啟動";
 "lng_nagram_text_save" = "儲存";
 "lng_nagram_profile_info" = "資料";
+"lng_nagram_force_copy_about" = "允許複製和儲存本機已收到的內容。受保護的聊天和媒體也會出現在截圖、螢幕錄製和螢幕共享中。轉傳仍由 Telegram 限制，複讀和轉發會改為傳送不帶原傳送者的副本。秘密聊天、限時和付費媒體仍受保護。";
 "lng_nagram_stickers_and_emoji" = "貼圖與表情";
 "lng_nagram_playback" = "播放";
 "lng_nagram_settings_link_unsupported" = "macOS 版不支援此 Nagram 設定連結。";

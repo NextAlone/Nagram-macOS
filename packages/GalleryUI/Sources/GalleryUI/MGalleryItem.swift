@@ -340,7 +340,8 @@ public enum GalleryEntry : Comparable, Identifiable {
     }
     
     public var isProtected: Bool {
-        return self.message?.containsSecretMedia == true || self.message?.isCopyProtected() == true || self.message?.id.peerId.isSecretChat == true || paidMedia
+        guard let message else { return false }
+        return message.containsSecretMedia || message.id.peerId.isSecretChat || paidMedia || message.isCopyProtected(cachedData: nil)
     }
     
     public var paidMedia: Bool {

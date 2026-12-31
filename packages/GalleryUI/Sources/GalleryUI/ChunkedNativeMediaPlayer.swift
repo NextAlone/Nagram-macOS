@@ -55,6 +55,10 @@ public final class ChunkedNativeMediaPlayer : View, UniversalVideoContentView {
         })
     }
 
+    func setPreventsCapture(_ value: Bool) {
+        mediaPlayerView.preventsCapture = value
+    }
+
     private func performActionAtEnd() {
         for listener in self.playbackCompletedListeners.copyItems() {
             listener()

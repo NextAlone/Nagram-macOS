@@ -22,6 +22,7 @@ import TelegramMediaImages
 import MediaFetchPolicy
 import MediaFileSaving
 import MessageUtils
+import NagramCore
 import FoundationUtils
 import ObjcUtils
 import FeatureNavigation
@@ -263,6 +264,7 @@ public class GalleryViewer: NSResponder {
     }
     private let indexDisposable:MetaDisposable = MetaDisposable()
     private let messagesActionDisposable = MetaDisposable()
+    private let forceCopyDisposable = MetaDisposable()
     
     public let interactions:GalleryInteractions = GalleryInteractions()
     public let contentInteractions:(any GalleryContentInteractions)?
@@ -503,6 +505,17 @@ public class GalleryViewer: NSResponder {
             self.window.contentView?.addSubview(controlsView)
             self.pager.controlsView = controlsView
         }
+        forceCopyDisposable.set((NagramOptions.forceCopy.signal |> deliverOnMainQueue).start(next: { [weak self] _ in
+            guard let self else { return }
+            let items = self.pager.items
+            for case let video as MGalleryVideoItem in items {
+                video.updateCaptureProtection()
+            }
+            guard viewer === self, let item = self.pager.selectedItem else { return }
+            self.updateCaptureExclusion()
+            self.controls.update(item)
+            _ = self.pager.thumbsControl.layoutItems(with: items, selectedIndex: self.pager.currentIndex, animated: false)
+        }))
     }
     
     @objc open func windowDidBecomeKey() {
@@ -1949,6 +1962,7 @@ public class GalleryViewer: NSResponder {
         window.removeAllHandlers(for: self)
         readyDispose.dispose()
         messagesActionDisposable.dispose()
+        forceCopyDisposable.dispose()
         self.contentInteractions?.remove_timeCodeInitializer()
     }
 
