@@ -95,6 +95,7 @@ public enum NagramOptions {
     public static let mainMenu = NagramOption<String>("nagram.mainMenu", .device, "", .interface, "lng_nagram_main_menu", [.notImplemented], object: true)
     public static let appIcon = NagramOption<String>("nagram.appIcon", .device, "", .interface, "lng_nagram_app_icon", [.localOnly, .notImplemented])
     public static let hideAppIconBadge = NagramOption<Bool>("nagram.hideAppIconBadge", .device, false, .interface, "lng_nagram_hide_app_icon_badge", [])
+    public static let notifyPinnedMessages = NagramOption<Bool>("nagram.notifyPinnedMessages", .device, true, .interface, "lng_nagram_notify_pinned_messages", [])
     public static let notificationDelay = NagramOption<Int>("nagram.notificationDelay", .device, 0, .interface, "lng_nagram_notification_delay", [], validate: NagramOptionRules.notificationDelay)
     public static let otherDeviceNotificationDelay = NagramOption<Int>("nagram.otherDeviceNotificationDelay", .device, 0, .interface, "lng_nagram_other_device_notification_delay", [.notImplemented], validate: NagramOptionRules.notificationDelay)
     public static let halfwidthUiPunctuation = NagramOption<Bool>("nagram.halfwidthUiPunctuation", .device, false, .interface, "lng_nagram_halfwidth_ui_punctuation", [.requiresRestart, .notImplemented])
@@ -316,6 +317,7 @@ public enum NagramOptions {
         mainMenu.info,
         appIcon.info,
         hideAppIconBadge.info,
+        notifyPinnedMessages.info,
         notificationDelay.info,
         otherDeviceNotificationDelay.info,
         halfwidthUiPunctuation.info,

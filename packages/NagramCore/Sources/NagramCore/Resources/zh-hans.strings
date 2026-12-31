@@ -416,6 +416,7 @@
 "lng_nagram_app_icon_cyan" = "冬青";
 "lng_nagram_app_icon_black" = "暗黑";
 "lng_nagram_hide_app_icon_badge" = "隐藏应用图标角标";
+"lng_nagram_notify_pinned_messages" = "置顶消息通知";
 "lng_nagram_notification_delay" = "通知延迟";
 "lng_nagram_other_device_notification_delay" = "其他设备活跃时的通知延迟";
 "lng_nagram_quiet_hours" = "免打扰时段";

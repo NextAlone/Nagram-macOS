@@ -23,6 +23,7 @@ func nagramInterfaceRows() -> [NagramRow] {
 
     rows.append(.header(nagramString("lng_nagram_window_notification")))
     rows.append(.toggle(o.hideAppIconBadge))
+    rows.append(.toggle(o.notifyPinnedMessages))
     let delays = [0, 500, 1000, 2000, 5000, 10000, 30000, 60000]
     rows.append(.choice(o.notificationDelay, choices: delays.map { NagramChoice($0, $0 == 0 ? nagramFollowTelegram() : String(format: "%g s", Double($0) / 1000)) }))
     rows.append(.page(title: nagramString("lng_nagram_quiet_hours"), value: { NagramQuietHours.current.enabled ? nagramString("lng_nagram_config_on") : nagramString("lng_nagram_config_off") }, open: { context in

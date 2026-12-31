@@ -306,19 +306,22 @@ public final class NotificationListener {
                         if message.isImported {
                             continue
                         }
-                        let presentation = presentations[source.key(for: message)] ?? NotificationPresentation(muted: false, sound: .default, showPreview: true, hideSender: false)
+                        let presentation = presentations[source.key(for: message)] ?? NotificationPresentation(muted: false, effectivelyMuted: false, sound: .default, showPreview: true, hideSender: false)
                         // MARK: NAGRAM
                         var keywordMatch = false
                         if case .messages = source {
                             keywordMatch = nagramKeywordMatches(NagramKeywordAlerts.current(account: account.peerId.toInt64()), message, account.peerId)
                         }
-                        if presentation.muted {
-                            if message.consumableMention == nil && !keywordMatch {
+                        let isPinnedMessage = message.media.contains(where: { ($0 as? TelegramMediaAction)?.action == .pinnedMessageUpdated })
+                        let effectiveMention = message.consumableMention != nil && (!isPinnedMessage || NagramOptions.notifyPinnedMessages.value)
+                        let peerMuted = presentation.muted || (isPinnedMessage && !NagramOptions.notifyPinnedMessages.value && presentation.effectivelyMuted)
+                        if peerMuted {
+                            if !effectiveMention && !keywordMatch {
                                 continue
                             }
                         }
                         if let thread = source.threadData, thread.notificationSettings.isMuted {
-                            if message.consumableMention == nil && !keywordMatch {
+                            if !effectiveMention && !keywordMatch {
                                 continue
                             }
                         }
@@ -329,7 +332,7 @@ public final class NotificationListener {
                             isMessage = false
                         }
                         let isContact = (message.peers[message.id.peerId] as? TelegramUser)?.flags.contains(.mutualContact) ?? false
-                        if NagramQuietHours.current.silences(.init(message: isMessage, contact: isContact && message.id.peerId.namespace == Namespaces.Peer.CloudUser, mention: message.consumableMention != nil, keyword: keywordMatch)) {
+                        if NagramQuietHours.current.silences(.init(message: isMessage, contact: isContact && message.id.peerId.namespace == Namespaces.Peer.CloudUser, mention: effectiveMention, keyword: keywordMatch)) {
                             continue
                         }
 

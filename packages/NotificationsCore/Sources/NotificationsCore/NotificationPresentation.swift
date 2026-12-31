@@ -5,6 +5,7 @@ import TelegramUtils
 
 struct NotificationPresentation {
     let muted: Bool
+    let effectivelyMuted: Bool
     let sound: PeerMessageSound
     let showPreview: Bool
     let hideSender: Bool
@@ -18,7 +19,7 @@ private func effectiveCategorySound(_ sound: PeerMessageSound) -> PeerMessageSou
 }
 
 func reactionNotificationPresentation(settings: PeerReactionNotificationSettings) -> NotificationPresentation {
-    return NotificationPresentation(muted: false, sound: effectiveCategorySound(settings.sound), showPreview: true, hideSender: settings.hideSender == .hide)
+    return NotificationPresentation(muted: false, effectivelyMuted: false, sound: effectiveCategorySound(settings.sound), showPreview: true, hideSender: settings.hideSender == .hide)
 }
 
 func messageNotificationPresentation(peer: Peer?, globalSettings: GlobalNotificationSettingsSet, peerSettings: TelegramPeerNotificationSettings?) -> NotificationPresentation {
@@ -50,7 +51,16 @@ func messageNotificationPresentation(peer: Peer?, globalSettings: GlobalNotifica
     case .default:
         showPreview = categorySettings.displayPreviews
     }
-    return NotificationPresentation(muted: peerSettings?.isMuted ?? false, sound: sound, showPreview: showPreview, hideSender: false)
+    let effectivelyMuted: Bool
+    switch peerSettings?.muteState ?? .default {
+    case .default:
+        effectivelyMuted = !categorySettings.enabled
+    case .unmuted:
+        effectivelyMuted = false
+    case .muted:
+        effectivelyMuted = peerSettings?.isMuted ?? false
+    }
+    return NotificationPresentation(muted: peerSettings?.isMuted ?? false, effectivelyMuted: effectivelyMuted, sound: sound, showPreview: showPreview, hideSender: false)
 }
 
 struct StoryNotificationPresentation {
